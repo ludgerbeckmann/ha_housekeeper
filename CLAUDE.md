@@ -6,7 +6,7 @@ Einträge verloren): **ein einziger Hub** „Funktionen“ (Config-Entry, `data`
 Manifest `single_config_entry`, `integration_type: service`), alle Instanzen sind **Untereinträge**
 (Config-Subentries, Typ = Funktionstyp, eigenes Gerät). Aktuell: `mailbox` („Benachrichtigung Briefkasten“) und
 `door_guard` („Türwächter“), `doorbell` („Türklingel“), `pool_pump` („Poolsteuerung“,
-portiert aus `ludgerbeckmann/ha_pool_manager`) `updater` („Home Assistant Updater“) `task_planner` („Aufgabenplaner“) `alarm_clock` („Wecker“) `integration_monitor` („Integrationsmonitor“), `llm_usage` („LLM-Verbrauch“) `ir_remote` („IR-Fernbedienung“) `consumption_guard` („Verbrauchswächter“) `energy_monitor` („Energiemonitor“) und `energy_cost` („Stromkosten“).
+portiert aus `ludgerbeckmann/ha_pool_manager`) `updater` („Home Assistant Updater“) `task_planner` („Aufgabenplaner“) `alarm_clock` („Wecker“) `integration_monitor` („Integrationsmonitor“), `llm_usage` („LLM-Verbrauch“) `ir_remote` („IR-Fernbedienung“) `consumption_guard` („Verbrauchswächter“) `freshness_guard` („Aktualitätswächter“) `energy_monitor` („Energiemonitor“) und `energy_cost` („Stromkosten“).
 Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
 
 ## Feste Arbeitsanweisungen
@@ -38,7 +38,7 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
 - **Einstellungsdialoge** liegen im Paket `flows/`: `common.py` (Hilfen wie `_notify_fields`,
   `_sections_schema`, `_mobile_selector`, Basisklasse `OptionsBase` mit `_menu`/`_save`) und
   je Funktion ein Modul (`mailbox.py`, `door_guard.py`, `doorbell.py`, `pool.py`,
-  `updater.py`, `planner.py`, `alarm.py`, `monitor.py`, `llm.py`, `ir.py`, `consumption.py`, `energy.py`, `cost.py`) mit Formularen, Prüfungen und einer Options-Klasse
+  `updater.py`, `planner.py`, `alarm.py`, `monitor.py`, `llm.py`, `ir.py`, `consumption.py`, `freshness.py`, `energy.py`, `cost.py`) mit Formularen, Prüfungen und einer Options-Klasse
   (`MailboxOptions` usw.) mit den Dialogschritten. `config_flow.py`: `HousekeeperConfigFlow` legt nur den Hub an
   (ohne Formular, `unique_id` `hub`); `HousekeeperSubentryFlow` gehört zu **allen** Funktionstypen
   (`async_get_supported_subentry_types`): Schritt `user` = Instanz hinzufügen (`NewInstanceSteps`, Anlege-Formulare
@@ -314,6 +314,7 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   (`since`, Warnung) liegt nur im Speicher; im `Store` steht nur `enabled` (Schalter `consumption_active`). Entitäten:
   `binary_sensor` `consumption_warning`, `sensor` `consumption_since`, `button` `consumption_acknowledge`. In Tests mit
   `freezer` arbeiten und `hass.config.async_set_time_zone(...)` setzen, wenn das Zeitfenster geprüft wird.
+- `freshness_guard.py`: Je Instanz mehrere Sensoren (`freshness_sensors`, `sensor`/`binary_sensor`) mit gemeinsamem Höchstalter (`max_age` + `max_age_unit` `hours`/`days`, Standard 24 h) und Prüfart `check_mode`: `reported` (Standard, `State.last_reported`, zählt auch gleichen Wert) oder `changed` (`last_changed`); ein `unavailable`/`unknown` Sensor zählt immer ab `last_changed` (`last_seen()`). Eine **Konfigurationsseite** (`fg_settings`, kein Menü, Name als Feld; Abschnitte `general`, `notifications`; Speichern = `async_update_subentry` + Abbruch `reconfigure_successful`; Prüfung `no_sensors`, `age_too_long` (> 365 Tage), `no_method`). `async_check()` läuft alle 10 Minuten (`CHECK_INTERVAL`) und sofort, wenn ein stummer Sensor ein Zustands-/Berichtsereignis hat (`async_track_state_change_event` + `async_track_state_report_event`, `_live`): `stale` = Entität -> Zeitpunkt der letzten Meldung. **Eine** Sammelmeldung (`kind="stale"`) wird nur gesendet/entfernt, wenn sich die Menge der stummen Sensoren ändert (`_sent`); fehlende Entitäten (`state is None`) zählen nicht (Reparaturhinweis aus `collect_references()`). `stale` und `enabled` liegen im `Store`: Nach einem Neustart beginnen die Zustandszeitstempel neu, deshalb gilt für einen schon stummen Sensor der gespeicherte Zeitpunkt, bis er seit dem Start etwas gemeldet hat (`_seen()`). Entitäten `binary_sensor` `freshness_problem`, `sensor` `freshness_stale`, `button` `freshness_check_now`, `switch` `freshness_active`. Tests mit `freezer`; der Zeitgeber-Task wird von `async_block_till_done` nicht verfolgt (`_advance()` lässt die Schleife kurz weiterlaufen).
 - `energy_monitor.py`: Je Instanz fünf Energiesensoren in kWh (`grid_energy`, `feed_in_energy`, `pv_energy`, `meter_a_energy`,
   `meter_b_energy`; Einheit A zahlt zentral, B betreibt die PV-Anlage). Eine **Konfigurationsseite** (`em_settings`, kein Menü, Name als
   Feld; Abschnitte `meters` (offen), `units`, `prices`) mit Strompreis `grid_price` (ct/kWh), `pv_price` (Preis je PV-kWh von A, Dropdown

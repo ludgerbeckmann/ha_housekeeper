@@ -22,6 +22,7 @@ FUNCTION_MONITOR = "integration_monitor"
 FUNCTION_LLM = "llm_usage"
 FUNCTION_IR = "ir_remote"
 FUNCTION_CONSUMPTION = "consumption_guard"
+FUNCTION_FRESHNESS = "freshness_guard"
 FUNCTION_ENERGY = "energy_monitor"
 FUNCTION_COST = "energy_cost"
 
@@ -40,6 +41,7 @@ FUNCTION_TITLES: dict[str, tuple[str, str]] = {
     FUNCTION_LLM: ("LLM-Verbrauch", "LLM usage"),
     FUNCTION_IR: ("IR-Fernbedienung", "IR remote"),
     FUNCTION_CONSUMPTION: ("Verbrauchswächter", "Consumption guard"),
+    FUNCTION_FRESHNESS: ("Aktualitätswächter", "Freshness guard"),
     FUNCTION_ENERGY: ("Energiemonitor", "Energy monitor"),
     FUNCTION_COST: ("Stromkosten", "Energy cost"),
 }
@@ -132,6 +134,12 @@ FUNCTION_PLATFORMS: dict[str, list[Platform]] = {
     ],
     FUNCTION_IR: [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH],
     FUNCTION_CONSUMPTION: [
+        Platform.BINARY_SENSOR,
+        Platform.BUTTON,
+        Platform.SENSOR,
+        Platform.SWITCH,
+    ],
+    FUNCTION_FRESHNESS: [
         Platform.BINARY_SENSOR,
         Platform.BUTTON,
         Platform.SENSOR,
@@ -577,6 +585,19 @@ CONF_CG_REPEAT = "repeat_minutes"          # Meldung wiederholen (0 = nie)
 CONF_CG_FROM = "window_from"               # optionales Zeitfenster
 CONF_CG_TO = "window_to"
 DEFAULT_CG_MINUTES = 15
+
+# --- Aktualitätswächter ---
+CONF_FG_SENSORS = "freshness_sensors"      # überwachte Sensoren
+CONF_FG_AGE = "max_age"                    # Höchstalter (Zahl)
+CONF_FG_UNIT = "max_age_unit"              # Einheit des Höchstalters
+CONF_FG_MODE = "check_mode"                # was zählt als „gemeldet“
+FG_UNIT_HOURS = "hours"
+FG_UNIT_DAYS = "days"
+FG_UNITS = [FG_UNIT_HOURS, FG_UNIT_DAYS]
+FG_MODE_REPORTED = "reported"              # Sensor hat zuletzt gemeldet (auch bei gleichem Wert)
+FG_MODE_CHANGED = "changed"                # Wert hat sich zuletzt geändert
+FG_MODES = [FG_MODE_REPORTED, FG_MODE_CHANGED]
+DEFAULT_FG_AGE = 24
 
 # --- IR-Fernbedienung ---
 CONF_REMOTES = "remotes"          # `remote`-Entitäten (Sender), z. B. Broadlink RM4 mini

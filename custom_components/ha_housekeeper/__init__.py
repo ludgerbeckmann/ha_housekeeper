@@ -24,6 +24,7 @@ from .const import (
     DOMAIN,
     FUNCTION_ALARM,
     FUNCTION_CONSUMPTION,
+    FUNCTION_FRESHNESS,
     FUNCTION_DOOR_GUARD,
     FUNCTION_DOORBELL,
     FUNCTION_COST,
@@ -43,6 +44,7 @@ from .const import (
 from .alarm_clock import AlarmClockController
 from .issues import async_remove_issues_with_prefix, async_setup_checks
 from .consumption_guard import ConsumptionGuardController
+from .freshness_guard import FreshnessGuardController
 from .energy_cost import EnergyCostController
 from .door_guard import DoorGuardController
 from .doorbell import DoorbellController
@@ -73,6 +75,7 @@ CONTROLLERS = {
     FUNCTION_LLM: LlmUsageController,
     FUNCTION_IR: IrRemoteController,
     FUNCTION_CONSUMPTION: ConsumptionGuardController,
+    FUNCTION_FRESHNESS: FreshnessGuardController,
     FUNCTION_ENERGY: EnergyMonitorController,
     FUNCTION_COST: EnergyCostController,
 }

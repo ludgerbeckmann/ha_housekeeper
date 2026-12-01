@@ -144,6 +144,18 @@
         "edit": "Ausgewählte Aufgabe bearbeiten",
         "delete": "Ausgewählte Aufgabe löschen"
       }
+    },
+    "freshness_mode": {
+      "options": {
+        "reported": "Hat gemeldet (auch mit unverändertem Wert)",
+        "changed": "Wert hat sich geändert"
+      }
+    },
+    "freshness_unit": {
+      "options": {
+        "hours": "Stunden",
+        "days": "Tage"
+      }
     }
   },
   "entity": {
@@ -177,6 +189,9 @@
       },
       "battery_low": {
         "name": "Batterie schwach"
+      },
+      "freshness_problem": {
+        "name": "Stummer Sensor erkannt"
       }
     },
     "sensor": {
@@ -311,6 +326,9 @@
       },
       "last_emptied": {
         "name": "Zuletzt geleert"
+      },
+      "freshness_stale": {
+        "name": "Stumme Sensoren"
       }
     },
     "button": {
@@ -349,6 +367,9 @@
       },
       "monitor_reset_known": {
         "name": "Bewertungen zurücksetzen"
+      },
+      "freshness_check_now": {
+        "name": "Jetzt prüfen"
       }
     },
     "switch": {
@@ -393,6 +414,9 @@
       },
       "ir_auto_sender": {
         "name": "Automatik {sender}"
+      },
+      "freshness_active": {
+        "name": "Wächter aktiv"
       }
     }
   },
@@ -2855,6 +2879,97 @@
         "no_power": "Trage die Leistung des Geräts in W ein.",
         "history_needs_source": "Die Rückrechnung braucht einen Messsensor, nicht die feste Leistung.",
         "history_in_future": "Das Datum für die Rückrechnung darf nicht in der Zukunft liegen."
+      },
+      "abort": {
+        "reconfigure_successful": "Gespeichert."
+      }
+    },
+    "freshness_guard": {
+      "initiate_flow": {
+        "user": "Aktualitätswächter"
+      },
+      "entry_type": "Aktualitätswächter",
+      "step": {
+        "new_freshness_guard": {
+          "title": "Aktualitätswächter",
+          "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an.",
+          "sections": {
+            "general": {
+              "name": "Überwachung",
+              "description": "Prüft alle zehn Minuten, ob die Sensoren noch melden.",
+              "data": {
+                "name": "Name (erscheint als „Aktualitätswächter: Name“)",
+                "freshness_sensors": "Sensoren",
+                "max_age": "Höchstalter",
+                "max_age_unit": "Einheit",
+                "check_mode": "Was als Lebenszeichen zählt"
+              },
+              "data_description": {
+                "freshness_sensors": "Sensoren, die weiter Werte senden sollen. Ein nicht verfügbarer oder unbekannter Sensor gilt als stumm, sobald er länger als das Höchstalter so ist.",
+                "max_age": "Wie lange ein Sensor schweigen darf, bevor er gemeldet wird.",
+                "check_mode": "„Hat gemeldet“ zählt auch eine Meldung mit unverändertem Wert (richtig für Zähler). „Wert hat sich geändert“ zählt nur eine echte Änderung (für Sensoren, die sich ständig ändern sollten, z. B. eine Temperatur)."
+              }
+            },
+            "notifications": {
+              "name": "Benachrichtigungen",
+              "description": "Wie und womit die Warnung gemeldet wird.",
+              "data": {
+                "mobile_enabled": "App-Push aktivieren",
+                "mobile_targets": "Push-Ziele (Companion-App-Geräte)",
+                "tts_enabled": "Sprachausgabe aktivieren",
+                "tts_entity": "TTS-Dienst",
+                "tts_player": "Lautsprecher (media_player)",
+                "persistent_enabled": "Persistente Benachrichtigung in Home Assistant"
+              },
+              "data_description": {
+                "mobile_targets": "Geräte mit der Home-Assistant-Companion-App. Mehrere Geräte möglich; gesendet wird über den Dienst notify.mobile_app_… des Geräts."
+              }
+            }
+          }
+        },
+        "fg_settings": {
+          "title": "Aktualitätswächter",
+          "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an.",
+          "sections": {
+            "general": {
+              "name": "Überwachung",
+              "description": "Prüft alle zehn Minuten, ob die Sensoren noch melden.",
+              "data": {
+                "name": "Name (erscheint als „Aktualitätswächter: Name“)",
+                "freshness_sensors": "Sensoren",
+                "max_age": "Höchstalter",
+                "max_age_unit": "Einheit",
+                "check_mode": "Was als Lebenszeichen zählt"
+              },
+              "data_description": {
+                "freshness_sensors": "Sensoren, die weiter Werte senden sollen. Ein nicht verfügbarer oder unbekannter Sensor gilt als stumm, sobald er länger als das Höchstalter so ist.",
+                "max_age": "Wie lange ein Sensor schweigen darf, bevor er gemeldet wird.",
+                "check_mode": "„Hat gemeldet“ zählt auch eine Meldung mit unverändertem Wert (richtig für Zähler). „Wert hat sich geändert“ zählt nur eine echte Änderung (für Sensoren, die sich ständig ändern sollten, z. B. eine Temperatur)."
+              }
+            },
+            "notifications": {
+              "name": "Benachrichtigungen",
+              "description": "Wie und womit die Warnung gemeldet wird.",
+              "data": {
+                "mobile_enabled": "App-Push aktivieren",
+                "mobile_targets": "Push-Ziele (Companion-App-Geräte)",
+                "tts_enabled": "Sprachausgabe aktivieren",
+                "tts_entity": "TTS-Dienst",
+                "tts_player": "Lautsprecher (media_player)",
+                "persistent_enabled": "Persistente Benachrichtigung in Home Assistant"
+              },
+              "data_description": {
+                "mobile_targets": "Geräte mit der Home-Assistant-Companion-App. Mehrere Geräte möglich; gesendet wird über den Dienst notify.mobile_app_… des Geräts."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "no_method": "Mindestens ein Benachrichtigungsweg mit Ziel muss aktiv sein.",
+        "tts_incomplete": "Für die Sprachausgabe werden TTS-Dienst und Lautsprecher benötigt.",
+        "no_sensors": "Wähle mindestens einen Sensor.",
+        "age_too_long": "Das Höchstalter ist auf 365 Tage begrenzt."
       },
       "abort": {
         "reconfigure_successful": "Gespeichert."

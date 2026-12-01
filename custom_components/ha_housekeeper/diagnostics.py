@@ -14,6 +14,7 @@ from .alarm_clock import AlarmClockController
 from .doorbell import DoorbellController
 from .integration_monitor import IntegrationMonitorController
 from .consumption_guard import ConsumptionGuardController
+from .freshness_guard import FreshnessGuardController
 from .energy_cost import EnergyCostController
 from .energy_monitor import EnergyMonitorController
 from .ir_remote import IrRemoteController
@@ -125,6 +126,14 @@ async def async_get_config_entry_diagnostics(
             "warning": controller.warning,
             "since": controller.since.isoformat() if controller.since else None,
             "sensor": controller.sensor,
+        }
+    if isinstance(controller, FreshnessGuardController):
+        result["state"] = {
+            "enabled": controller.enabled,
+            "sensors": controller.sensors,
+            "stale": dict(controller.stale),
+            "max_age_hours": controller.max_age.total_seconds() / 3600,
+            "mode": controller.mode,
         }
     if isinstance(controller, EnergyCostController):
         result["state"] = {

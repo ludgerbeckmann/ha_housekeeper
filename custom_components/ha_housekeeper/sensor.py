@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from .alarm_clock import AlarmClockController
 from .consumption_guard import ConsumptionGuardController
+from .freshness_guard import FreshnessGuardController
 from .door_guard import DoorGuardController
 from .energy_cost import EnergyCostController
 from .energy_monitor import EnergyMonitorController, share_a
@@ -106,6 +107,8 @@ def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
                     remove_unconfigured(hass, "sensor", controller, f"energy_{kind}_cost_{period}")
     elif isinstance(controller, ConsumptionGuardController):
         async_add_entities([ConsumptionSinceSensor(controller)])
+    elif isinstance(controller, FreshnessGuardController):
+        async_add_entities([FreshnessStaleSensor(controller)])
     elif isinstance(controller, IrRemoteController):
         async_add_entities([IrLastSentSensor(controller)])
     elif isinstance(controller, LlmUsageController):
@@ -562,6 +565,26 @@ class IrLastSentSensor(FunctionEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         last = self._controller.last_sent or {}
         return {k: last.get(k) for k in ("command", "result", "errors")}
+
+
+class FreshnessStaleSensor(FunctionEntity, SensorEntity):
+    """Anzahl der Sensoren, die sich nicht mehr melden (Namen und letzte Meldung als Attribut)."""
+
+    _attr_icon = "mdi:timer-sand-empty"
+
+    def __init__(self, controller) -> None:
+        super().__init__(controller, "freshness_stale")
+
+    @property
+    def native_value(self) -> int:
+        return len(self._controller.stale)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "sensors": self._controller.stale_titles,
+            "last_seen": dict(self._controller.stale),
+        }
 
 
 class ConsumptionSinceSensor(FunctionEntity, SensorEntity):
