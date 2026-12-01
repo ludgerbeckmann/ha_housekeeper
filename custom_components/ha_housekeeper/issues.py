@@ -26,6 +26,7 @@ from homeassistant.util import slugify
 from .const import (
     CONF_ALARMS,
     CONF_CG_SENSOR,
+    CONF_FG_SENSORS,
     CONF_EM_FEED,
     CONF_EM_GRID,
     CONF_EM_METER_A,
@@ -72,6 +73,7 @@ from .const import (
     DOMAIN,
     FUNCTION_ALARM,
     FUNCTION_CONSUMPTION,
+    FUNCTION_FRESHNESS,
     FUNCTION_DOOR_GUARD,
     FUNCTION_DOORBELL,
     FUNCTION_COST,
@@ -159,6 +161,8 @@ def collect_references(entry: ConfigEntry) -> tuple[list[str], list[str]]:
         entities += [opt(CONF_COST_SOURCE), opt(CONF_COST_FIXED_ENTITY), opt(CONF_COST_PRICE_ENTITY)]
     elif function == FUNCTION_CONSUMPTION:
         entities.append(opt(CONF_CG_SENSOR))
+    elif function == FUNCTION_FRESHNESS:
+        entities += [str(e) for e in opt(CONF_FG_SENSORS, []) or []]
     elif function == FUNCTION_IR:
         entities += [str(e) for e in opt(CONF_REMOTES, []) or []]
         for rule in (opt(CONF_IR_AUTO, {}) or {}).values():

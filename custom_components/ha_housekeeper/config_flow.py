@@ -27,6 +27,7 @@ from .const import (
     DOMAIN,
     FUNCTION_ALARM,
     FUNCTION_CONSUMPTION,
+    FUNCTION_FRESHNESS,
     FUNCTION_DOOR_GUARD,
     FUNCTION_DOORBELL,
     FUNCTION_COST,
@@ -52,6 +53,12 @@ from .flows.door_guard import (
     _dg_schema,
     _validate_dg,
     new_instance_data as new_dg_data,
+)
+from .flows.freshness import (
+    FreshnessGuardOptions,
+    _fg_schema,
+    _validate_fg,
+    new_fg_data,
 )
 from .flows.consumption import (
     ConsumptionGuardOptions,
@@ -97,6 +104,7 @@ _MENU_STEPS = {
     FUNCTION_LLM: "llm_settings",
     FUNCTION_IR: "ir_menu",
     FUNCTION_CONSUMPTION: "cg_settings",
+    FUNCTION_FRESHNESS: "fg_settings",
     FUNCTION_ENERGY: "em_settings",
     FUNCTION_COST: "ec_settings",
 }
@@ -310,6 +318,23 @@ class NewInstanceSteps:
             errors=errors,
         )
 
+    async def async_step_new_freshness_guard(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        defaults: dict[str, Any] = {}
+        if user_input is not None:
+            flat = _flatten_sections(user_input)
+            errors = _validate_fg(flat)
+            if not errors:
+                return await self._finish_new(flat.get(CONF_NAME), new_fg_data(flat))
+            defaults = flat
+        return self.async_show_form(
+            step_id="new_freshness_guard",
+            data_schema=_fg_schema(self.hass, defaults),
+            errors=errors,
+        )
+
     async def async_step_new_energy_cost(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -409,6 +434,7 @@ class HousekeeperSubentryFlow(
     LlmOptions,
     IrOptions,
     ConsumptionGuardOptions,
+    FreshnessGuardOptions,
     EnergyMonitorOptions,
     EnergyCostOptions,
     NewInstanceSteps,

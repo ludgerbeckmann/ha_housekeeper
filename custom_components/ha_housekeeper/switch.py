@@ -15,6 +15,7 @@ from homeassistant.util import dt as dt_util, slugify
 
 from .alarm_clock import AlarmClockController
 from .consumption_guard import ConsumptionGuardController
+from .freshness_guard import FreshnessGuardController
 from .doorbell import DoorbellController
 from .subentry import hub_controllers
 from .entity import FunctionEntity, remove_unconfigured
@@ -63,6 +64,8 @@ def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
         async_add_entities([LlmActiveSwitch(controller)])
     elif isinstance(controller, ConsumptionGuardController):
         async_add_entities([ConsumptionActiveSwitch(controller)])
+    elif isinstance(controller, FreshnessGuardController):
+        async_add_entities([FreshnessActiveSwitch(controller)])
     elif isinstance(controller, IrRemoteController):
         switches: list[IrPowerSwitch] = []
         if controller.power_configured:
@@ -330,6 +333,25 @@ class IrAutoSwitch(FunctionEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._controller.async_set_auto(self._remote, False)
+
+
+class FreshnessActiveSwitch(FunctionEntity, SwitchEntity):
+    """on = die Sensoren werden überwacht; off = Wächter pausiert."""
+
+    _attr_icon = "mdi:timer-check-outline"
+
+    def __init__(self, controller) -> None:
+        super().__init__(controller, "freshness_active")
+
+    @property
+    def is_on(self) -> bool:
+        return self._controller.enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._controller.async_set_enabled(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._controller.async_set_enabled(False)
 
 
 class ConsumptionActiveSwitch(FunctionEntity, SwitchEntity):

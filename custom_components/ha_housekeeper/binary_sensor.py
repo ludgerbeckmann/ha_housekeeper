@@ -15,6 +15,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .alarm_clock import AlarmClockController
 from .consumption_guard import ConsumptionGuardController
+from .freshness_guard import FreshnessGuardController
 from .door_guard import DoorGuardController
 from .integration_monitor import IntegrationMonitorController
 from .llm_usage import LlmUsageController
@@ -48,6 +49,8 @@ def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
         async_add_entities([IntegrationProblemSensor(controller)])
     elif isinstance(controller, ConsumptionGuardController):
         async_add_entities([ConsumptionWarningSensor(controller)])
+    elif isinstance(controller, FreshnessGuardController):
+        async_add_entities([FreshnessProblemSensor(controller)])
     elif isinstance(controller, LlmUsageController):
         async_add_entities([LlmWarningSensor(controller)])
     elif isinstance(controller, PoolPumpController):
@@ -246,6 +249,23 @@ class LlmWarningSensor(FunctionEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         return {"alerts": self._controller.active_alerts, "error": self._controller.error}
+
+
+class FreshnessProblemSensor(FunctionEntity, BinarySensorEntity):
+    """on = mindestens ein überwachter Sensor meldet sich nicht mehr."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, controller) -> None:
+        super().__init__(controller, "freshness_problem")
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self._controller.stale)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {"sensors": list(self._controller.stale)}
 
 
 class ConsumptionWarningSensor(FunctionEntity, BinarySensorEntity):

@@ -577,7 +577,10 @@ async def test_usage_is_not_queried_by_default(hass: HomeAssistant, monkeypatch)
 async def test_usage_sensors_for_openai(hass: HomeAssistant, monkeypatch) -> None:
     fake_costs(monkeypatch, {iso(0): 1.0})
     month_first = today().replace(day=1).isoformat()
-    fake_usage(monkeypatch, {iso(0): usage_row(10, 5, 2, 3), month_first: usage_row(100, 50, 20, 7)})
+    rows = {iso(0): usage_row(10, 5, 2, 3)}
+    if month_first != iso(0):           # am Monatsersten sind „heute“ und „Monatsanfang“ derselbe Tag
+        rows[month_first] = usage_row(100, 50, 20, 7)
+    fake_usage(monkeypatch, rows)
     _, ctrl, _ = await _setup(hass, provider="openai", track_usage=True)
     await ctrl.async_refresh()
     await hass.async_block_till_done()

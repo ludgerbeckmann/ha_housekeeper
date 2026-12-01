@@ -144,6 +144,18 @@
         "edit": "Edit the selected task",
         "delete": "Delete the selected task"
       }
+    },
+    "freshness_mode": {
+      "options": {
+        "reported": "Has reported (also with an unchanged value)",
+        "changed": "Value has changed"
+      }
+    },
+    "freshness_unit": {
+      "options": {
+        "hours": "Hours",
+        "days": "Days"
+      }
     }
   },
   "entity": {
@@ -177,6 +189,9 @@
       },
       "battery_low": {
         "name": "Battery low"
+      },
+      "freshness_problem": {
+        "name": "Silent sensor detected"
       }
     },
     "sensor": {
@@ -311,6 +326,9 @@
       },
       "last_emptied": {
         "name": "Last emptied"
+      },
+      "freshness_stale": {
+        "name": "Silent sensors"
       }
     },
     "button": {
@@ -349,6 +367,9 @@
       },
       "monitor_reset_known": {
         "name": "Reset ratings"
+      },
+      "freshness_check_now": {
+        "name": "Check now"
       }
     },
     "switch": {
@@ -393,6 +414,9 @@
       },
       "ir_auto_sender": {
         "name": "Automatic {sender}"
+      },
+      "freshness_active": {
+        "name": "Guard active"
       }
     }
   },
@@ -2855,6 +2879,97 @@
         "no_power": "Enter the power of the device in W.",
         "history_needs_source": "The backfill needs a measuring sensor, not the fixed power.",
         "history_in_future": "The backfill date must not be in the future."
+      },
+      "abort": {
+        "reconfigure_successful": "Saved."
+      }
+    },
+    "freshness_guard": {
+      "initiate_flow": {
+        "user": "Freshness guard"
+      },
+      "entry_type": "Freshness guard",
+      "step": {
+        "new_freshness_guard": {
+          "title": "Freshness guard",
+          "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry.",
+          "sections": {
+            "general": {
+              "name": "Monitoring",
+              "description": "Checks every ten minutes whether the sensors are still reporting.",
+              "data": {
+                "name": "Name (shown as “Freshness guard: Name”)",
+                "freshness_sensors": "Sensors",
+                "max_age": "Maximum age",
+                "max_age_unit": "Unit",
+                "check_mode": "What counts as a sign of life"
+              },
+              "data_description": {
+                "freshness_sensors": "Sensors that should keep sending values. An unavailable or unknown sensor counts as silent once it has been so for longer than the maximum age.",
+                "max_age": "How long a sensor may stay silent before it is reported.",
+                "check_mode": "“Has reported” also counts a report with an unchanged value (right for meters). “Value has changed” only counts a real change (for sensors that should keep changing, such as a temperature)."
+              }
+            },
+            "notifications": {
+              "name": "Notifications",
+              "description": "How and where the warning is reported.",
+              "data": {
+                "mobile_enabled": "Enable app push",
+                "mobile_targets": "Push targets (companion app devices)",
+                "tts_enabled": "Enable voice announcement",
+                "tts_entity": "TTS service",
+                "tts_player": "Speaker (media_player)",
+                "persistent_enabled": "Persistent notification in Home Assistant"
+              },
+              "data_description": {
+                "mobile_targets": "Devices with the Home Assistant companion app. Multiple devices possible; sent via the notify.mobile_app_… service of the device."
+              }
+            }
+          }
+        },
+        "fg_settings": {
+          "title": "Freshness guard",
+          "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry.",
+          "sections": {
+            "general": {
+              "name": "Monitoring",
+              "description": "Checks every ten minutes whether the sensors are still reporting.",
+              "data": {
+                "name": "Name (shown as “Freshness guard: Name”)",
+                "freshness_sensors": "Sensors",
+                "max_age": "Maximum age",
+                "max_age_unit": "Unit",
+                "check_mode": "What counts as a sign of life"
+              },
+              "data_description": {
+                "freshness_sensors": "Sensors that should keep sending values. An unavailable or unknown sensor counts as silent once it has been so for longer than the maximum age.",
+                "max_age": "How long a sensor may stay silent before it is reported.",
+                "check_mode": "“Has reported” also counts a report with an unchanged value (right for meters). “Value has changed” only counts a real change (for sensors that should keep changing, such as a temperature)."
+              }
+            },
+            "notifications": {
+              "name": "Notifications",
+              "description": "How and where the warning is reported.",
+              "data": {
+                "mobile_enabled": "Enable app push",
+                "mobile_targets": "Push targets (companion app devices)",
+                "tts_enabled": "Enable voice announcement",
+                "tts_entity": "TTS service",
+                "tts_player": "Speaker (media_player)",
+                "persistent_enabled": "Persistent notification in Home Assistant"
+              },
+              "data_description": {
+                "mobile_targets": "Devices with the Home Assistant companion app. Multiple devices possible; sent via the notify.mobile_app_… service of the device."
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "no_method": "At least one notification method with a target must be enabled.",
+        "tts_incomplete": "Speech output needs a TTS service and a speaker.",
+        "no_sensors": "Select at least one sensor.",
+        "age_too_long": "The maximum age is limited to 365 days."
       },
       "abort": {
         "reconfigure_successful": "Saved."

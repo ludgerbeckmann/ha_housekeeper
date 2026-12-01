@@ -1,7 +1,7 @@
 [![Validate](https://github.com/ludgerbeckmann/ha_housekeeper/actions/workflows/validate.yml/badge.svg)](https://github.com/ludgerbeckmann/ha_housekeeper/actions/workflows/validate.yml)
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/custom-components/hacs)
 
-Eine Custom Integration mit **13 Smart-Home-Funktionen** in einer Installation: Briefkasten, Türwächter,
+Eine Custom Integration mit **14 Smart-Home-Funktionen** in einer Installation: Briefkasten, Türwächter,
 Türklingel, Pool, Wecker, Stromkosten und mehr. Es gibt **einen Hub „Funktionen“**; jede **Instanz** (eine
 Klingel, ein Pool, ein Wecker …) ist ein **Untereintrag** dieses Hubs mit eigenem Gerät und eigenen Einstellungen.
 Alle Einstellungen sind Formulare in Home Assistant, es ist kein YAML nötig.
@@ -47,6 +47,7 @@ Jede Funktion ist ein eigener Abschnitt weiter unten (Link in der ersten Spalte)
 | --- | --- |
 | [Home Assistant Updater](#home-assistant-updater) | Meldet oder installiert Updates (Home Assistant, Add-ons, ESPHome und ESPHome-Geräte) nach Wochentag und Uhrzeit oder sobald ein Update verfügbar wird |
 | [Integrationsmonitor](#integrationsmonitor) | Überwacht alle Integrationen auf Fehler oder lauter nicht verfügbare Entitäten, meldet Störungen und lädt ausgewählte Integrationen neu oder deaktiviert/aktiviert sie |
+| [Aktualitätswächter](#aktualitätswächter) | Meldet, wenn ein Sensor (z. B. ein Wasserzähler) zu lange keine Werte mehr gesendet hat |
 
 Dazu kommen die [Reparaturhinweise](#reparaturhinweise), die fehlende Entitäten und Geräte in den Einstellungen melden.
 
@@ -68,7 +69,7 @@ kopieren und neu starten.
 Der **Hub „Funktionen“** wird ohne weitere Abfrage angelegt (es gibt nur einen). **Instanzen** fügst du
 über die Schaltflächen am Hub hinzu: **„Briefkasten hinzufügen“, „Türwächter hinzufügen“,
 „Klingel hinzufügen“, „Pool hinzufügen“, „Updater hinzufügen“,
-„Aufgabenplaner hinzufügen“, „Wecker hinzufügen“, „Integrationsmonitor hinzufügen“, „LLM-Verbrauch hinzufügen“, „IR-Fernbedienung hinzufügen“, „Verbrauchswächter hinzufügen“, „Energiemonitor hinzufügen“, „Stromkosten hinzufügen“**. Jede Instanz hat ihr Zahnrad
+„Aufgabenplaner hinzufügen“, „Wecker hinzufügen“, „Integrationsmonitor hinzufügen“, „LLM-Verbrauch hinzufügen“, „IR-Fernbedienung hinzufügen“, „Verbrauchswächter hinzufügen“, „Aktualitätswächter hinzufügen“, „Energiemonitor hinzufügen“, „Stromkosten hinzufügen“**. Jede Instanz hat ihr Zahnrad
 (*Neu konfigurieren*) und ihr eigenes Gerät. Voraussetzung ist Home Assistant 2025.3 oder neuer.
 
 **Namen:** Beim Anlegen gibst du nur den Namen der Instanz ein (leer und optional; leer = Funktionsname,
@@ -742,6 +743,44 @@ Alles steht auf **einer Seite** (Anlegen und Zahnrad, der Name ist ein Feld):
 - `button` **Warnung quittieren** (schaltet die Warnung ab und unterdrückt die Wiederholung, bis der Verbrauch einmal
   unter die Schwelle gefallen ist)
 - `switch` **Wächter aktiv** (aus = keine Überwachung; beim Einschalten beginnt die Dauer neu)
+
+## Aktualitätswächter
+
+Meldet, wenn ein **Sensor zu lange nichts mehr gesendet** hat, zum Beispiel ein Wasserzähler, dessen Funkverbindung
+ausgefallen ist. Der Zähler behält dann seinen letzten Wert und gilt für den Integrationsmonitor als gesund. Eine
+Instanz überwacht mehrere Sensoren mit einem gemeinsamen Höchstalter; für andere Fristen (z. B. Batteriesensoren nach 24
+Stunden, ein Zähler nach 3 Tagen) legst du weitere Instanzen an. Es wird nichts geschaltet, nur gemeldet.
+
+### Konfigurationsseite
+
+Alles steht auf **einer Seite** (Anlegen und Zahnrad, der Name ist ein Feld):
+
+- **Sensoren** (Mehrfachauswahl, `sensor` und `binary_sensor`).
+- **Höchstalter** als Zahl mit **Einheit** (Stunden oder Tage, Standard 24 Stunden, höchstens 365 Tage).
+- **Was als Lebenszeichen zählt:** *Hat gemeldet* (Standard; zählt auch eine Meldung mit **unverändertem** Wert, richtig für
+  Zähler, die bei Nullverbrauch lange denselben Stand haben) oder *Wert hat sich geändert* (für Sensoren, die sich ständig ändern
+  sollten, z. B. eine Temperatur).
+- **Benachrichtigungen:** App-Push, Sprachausgabe, persistente Meldung (mindestens ein Weg).
+
+### Verhalten
+
+- Geprüft wird alle zehn Minuten und sofort, wenn ein stummer Sensor wieder etwas meldet.
+- Eine **Sammelmeldung** nennt je Sensor, seit wann er schweigt und wann er zuletzt gemeldet hat. Sie wird gesendet, wenn
+  sich die Liste der stummen Sensoren ändert (nicht bei jedem Prüfen), und verschwindet, sobald alle wieder melden. Die
+  Sprachausgabe nennt nur die Anzahl.
+- Ein Sensor, der länger als das Höchstalter **nicht verfügbar** oder **unbekannt** ist, zählt ebenfalls als stumm.
+- Eine Entität, die es nicht (mehr) gibt, wird nicht gemeldet; dafür gibt es den Reparaturhinweis „Entität fehlt“.
+- Nach einem **Neustart** von Home Assistant beginnt die Zählung neu (der Zustandsspeicher beginnt neu), ein schon gemeldeter
+  stummer Sensor bleibt aber stumm, bis er wieder etwas meldet. Er wird nicht noch einmal gemeldet.
+- Grenze: Eine Quelle, die nur bei Wertänderung schreibt, wird mit *Hat gemeldet* erst nach dem Höchstalter ohne Änderung
+  erkannt.
+
+### Entitäten
+
+- `binary_sensor` **Stummer Sensor erkannt** (an = mindestens ein Sensor schweigt; Attribut: Sensoren)
+- `sensor` **Stumme Sensoren** (Anzahl; Attribute: Namen und letzte Meldung)
+- `button` **Jetzt prüfen**
+- `switch` **Wächter aktiv** (aus = keine Überwachung, die Meldung wird entfernt; beim Einschalten wird neu bewertet)
 
 ## LLM-Verbrauch
 
