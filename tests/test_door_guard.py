@@ -593,3 +593,97 @@ async def test_battery_validation(hass: HomeAssistant) -> None:
         result = await new_instance(hass, "door_guard")
         bad = await flow.async_configure(result["flow_id"], dg_page(**{**data, **extra}))
         assert bad["errors"] == {"base": error}, error
+
+
+# --- Protokoll ----------------------------------------------------------------
+
+LOG = "sensor.door_log"
+
+
+def _entries(hass: HomeAssistant) -> list[dict]:
+    return hass.states.get(LOG).attributes["entries"]  # neueste zuerst
+
+
+async def test_log_records_rule_result_and_logbook(hass: HomeAssistant) -> None:
+    async_mock_service(hass, "lock", "unlock")
+    logbook = async_mock_service(hass, "logbook", "log")
+    rule = {"id": "r1", "action": "unlock", "trigger": "state",
+            "entity_id": PERSON, "to_state": "home", "for_minutes": 0}
+    await _setup(hass, lock_state="locked", rules=[rule])
+    hass.states.async_set(PERSON, "home")
+    await hass.async_block_till_done()
+    entry = _entries(hass)[0]
+    assert entry["action"] == "unlock" and entry["source"] == "rule"
+    assert entry["result"] == "ok" and entry["contact"] == "off"
+    assert hass.states.get(LOG).state == "1"
+    assert len(logbook) == 1
+    assert logbook[0].data["entity_id"] == LOCK and "ok" in logbook[0].data["message"]
+
+
+async def test_log_records_skipped_and_blocked(hass: HomeAssistant) -> None:
+    async_mock_service(hass, "lock", "lock")
+    entry = await _setup(hass, contact_state="on", mobile_enabled=False)
+    ctrl = hass.data[DOMAIN][entry.entry_id]
+    await ctrl.async_run_action("lock", "presence:all_away")
+    last = _entries(hass)[0]
+    assert last["result"] == "blocked" and last["reason"] == "presence:all_away"
+    assert last["contact"] == "on"
+
+
+async def test_log_external_change_without_pause(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, lock_state="locked")
+    hass.states.async_set(LOCK, "unlocking")
+    hass.states.async_set(LOCK, "unlocked")      # ohne Benutzer und Automatisierung
+    await hass.async_block_till_done()
+    last = _entries(hass)[0]
+    assert last["action"] == "unlock" and last["source"] == "device"
+    assert last["result"] == "manual" and "user_id" not in last
+    # Einstellung "ignorieren": keine Pause, "Letzte Aktion" bleibt unberührt
+    assert hass.states.get("switch.door_automation").attributes["paused_until"] is None
+    assert hass.data[DOMAIN][entry.entry_id].last_action is None
+
+
+async def test_log_external_change_with_user(hass: HomeAssistant) -> None:
+    from homeassistant.core import Context
+
+    await _setup(hass, lock_state="unlocked", manual_override="pause")
+    hass.states.async_set(LOCK, "locking", context=Context(user_id="abc123"))
+    hass.states.async_set(LOCK, "locked")        # Verursacher steht nur am Zwischenzustand
+    await hass.async_block_till_done()
+    last = _entries(hass)[0]
+    assert last["source"] == "user" and last["user_id"] == "abc123"
+    assert last["result"] == "manual_pause" and last["action"] == "lock"
+    assert len([e for e in _entries(hass) if e["action"] == "lock"]) == 1
+
+
+async def test_log_own_action_not_logged_as_external(hass: HomeAssistant) -> None:
+    async_mock_service(hass, "lock", "lock")
+    entry = await _setup(hass)
+    await hass.data[DOMAIN][entry.entry_id].async_run_action("lock", "test")
+    hass.states.async_set(LOCK, "locked")
+    await hass.async_block_till_done()
+    assert [e["source"] for e in _entries(hass)] == ["rule"]
+
+
+async def test_log_failed_verification(hass: HomeAssistant) -> None:
+    async_mock_service(hass, "lock", "lock")
+    entry = await _setup(hass, verify_seconds=30)
+    await hass.data[DOMAIN][entry.entry_id].async_run_action("lock", "test")
+    await _advance(hass, seconds=31)
+    assert [e["result"] for e in _entries(hass)][:2] == ["failed", "ok"]
+
+
+async def test_log_is_capped_and_survives_restart(hass: HomeAssistant) -> None:
+    from custom_components.ha_housekeeper.door_guard import LOG_ATTR_MAX, LOG_MAX
+
+    async_mock_service(hass, "lock", "lock")
+    entry = await _setup(hass)
+    ctrl = hass.data[DOMAIN][entry.entry_id]
+    for i in range(LOG_MAX + 5):
+        ctrl._append_log("lock", "rule", f"r{i}", "ok")
+    await ctrl._async_save()
+    assert len(ctrl.log) == LOG_MAX and ctrl.log[-1]["reason"] == f"r{LOG_MAX + 4}"
+    assert len(_entries(hass)) == LOG_ATTR_MAX
+    assert await hass.config_entries.async_reload(entry.hub_id)
+    await hass.async_block_till_done()
+    assert len(hass.data[DOMAIN][entry.entry_id].log) == LOG_MAX

@@ -198,6 +198,9 @@
       "last_delivery": {
         "name": "Last delivery"
       },
+      "door_log": {
+        "name": "Log"
+      },
       "last_action": {
         "name": "Last action"
       },

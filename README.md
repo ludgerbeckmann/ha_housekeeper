@@ -259,8 +259,25 @@ je nach Systemsprache.
 - `binary_sensor` **Batterie schwach** (nur mit Batteriesensor)
 - `switch` **Automatik** (aus = alle Regeln pausieren; Attribut `paused_until`)
 - `sensor` **Letzte Aktion** (Zeitstempel; Attribute `action`, `reason`, `result`)
+- `sensor` **Protokoll** (Anzahl der Einträge; Attribut `entries` mit den letzten 30, neueste zuerst)
 
-Der Zustand (Automatik an/aus, Pause, letzte Aktion) bleibt über Neustarts erhalten.
+Der Zustand (Automatik an/aus, Pause, letzte Aktion, Protokoll) bleibt über Neustarts erhalten.
+
+### Protokoll
+
+Jeder Schlosswechsel und jede Entscheidung des Türwächters wird festgehalten (die letzten 200 Einträge, im
+Speicher der Funktion und in der Diagnose; der Sensor zeigt die letzten 30) und zusätzlich im **Logbuch** von
+Home Assistant beim Schloss eingetragen. Ein Eintrag enthält:
+
+- `time`, `action` (`lock`/`unlock`)
+- `source`: `rule` (Regel des Türwächters), `device` (am Schloss bedient: Tastenfeld, Nuki-App, Fob, Hand),
+  `user` (über Home Assistant, mit `user_id`) oder `ha` (andere Automatisierung oder Skript)
+- `reason` (Regel/Auslöser, z. B. `presence:all_away`, oder `manual`)
+- `result`: `ok`, `already` (Schloss war schon so), `skipped`, `blocked`, `error`, `failed`, `manual`, `manual_pause`
+- `contact` (Zustand des Türkontakts) und `presence` (`home`, `away`, `unknown`) zum Zeitpunkt
+
+Wer ein Schloss am Gerät bedient hat, kennt Home Assistant nicht; das zeigt nur das Aktivitätsprotokoll des
+Schlossherstellers (z. B. der Nuki-App).
 
 ## Türklingel
 
