@@ -198,6 +198,9 @@
       "last_delivery": {
         "name": "Letzter Posteinwurf"
       },
+      "door_log": {
+        "name": "Protokoll"
+      },
       "last_action": {
         "name": "Letzte Aktion"
       },

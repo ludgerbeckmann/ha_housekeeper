@@ -22,7 +22,7 @@ from homeassistant.util import dt as dt_util
 from .alarm_clock import AlarmClockController
 from .consumption_guard import ConsumptionGuardController
 from .freshness_guard import FreshnessGuardController
-from .door_guard import DoorGuardController
+from .door_guard import LOG_ATTR_MAX, DoorGuardController
 from .energy_cost import EnergyCostController
 from .energy_monitor import EnergyMonitorController, share_a
 from .doorbell import DoorbellController
@@ -50,7 +50,7 @@ async def async_setup_entry(
 
 def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
     if isinstance(controller, DoorGuardController):
-        async_add_entities([DoorLastActionSensor(controller)])
+        async_add_entities([DoorLastActionSensor(controller), DoorLogSensor(controller)])
     elif isinstance(controller, DoorbellController):
         async_add_entities([DoorbellLastRingSensor(controller)])
     elif isinstance(controller, PoolPumpController):
@@ -173,6 +173,24 @@ class DoorLastActionSensor(FunctionEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         last = self._controller.last_action or {}
         return {k: last.get(k) for k in ("action", "reason", "result")}
+
+
+class DoorLogSensor(FunctionEntity, SensorEntity):
+    """Protokoll der Schlosswechsel und Entscheidungen (neueste zuerst als Attribut)."""
+
+    _attr_icon = "mdi:clipboard-text-clock-outline"
+    _unrecorded_attributes = frozenset({"entries"})
+
+    def __init__(self, controller) -> None:
+        super().__init__(controller, "door_log")
+
+    @property
+    def native_value(self) -> int:
+        return len(self._controller.log)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"entries": list(reversed(self._controller.log[-LOG_ATTR_MAX:]))}
 
 
 class DoorbellLastRingSensor(FunctionEntity, SensorEntity):

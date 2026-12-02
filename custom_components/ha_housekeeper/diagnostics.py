@@ -64,6 +64,7 @@ async def async_get_config_entry_diagnostics(
             else None,
             "open_too_long": controller.open_too_long,
             "last_action": controller.last_action,
+            "log": controller.log,
             "lock_state": lock.state if lock else None,
             "contact_state": contact_state.state if contact_state else None,
         }

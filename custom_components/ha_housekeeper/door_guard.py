@@ -89,7 +89,7 @@ from .const import (
     WEEKDAYS,
     signal_update,
 )
-from .notify import Notifier, entry_opt
+from .notify import Notifier, async_safe_call, entry_opt
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,6 +97,13 @@ STORE_VERSION = 1
 LOCKED = "locked"
 UNLOCKED = "unlocked"
 OWN_ACTION_WINDOW = 120  # Sekunden, in denen eine Zustandsänderung als eigene gilt
+LOG_MAX = 200  # Einträge im Protokoll (ältere fallen weg)
+LOG_ATTR_MAX = 30  # Einträge, die der Sensor als Attribut zeigt
+SRC_RULE = "rule"
+SRC_DEVICE = "device"  # am Schloss bedient (Tastenfeld, App, Fob, Hand)
+SRC_USER = "user"  # über Home Assistant von einem Benutzer
+SRC_HA = "ha"  # über Home Assistant von einer Automatisierung/einem Skript
+_TRANSIENT = ("locking", "unlocking")
 _IGNORED_STATES = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 MESSAGES: dict[str, dict[str, str]] = {
@@ -113,6 +120,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         UNLOCKED: "aufgeschlossen",
         RULE_LOCK: "Abschließen",
         RULE_UNLOCK: "Aufschließen",
+        "log_rule": "Regel",
+        SRC_DEVICE: "am Schloss bedient",
+        SRC_USER: "über Home Assistant (Benutzer)",
+        SRC_HA: "über Home Assistant (Automatisierung)",
         "for": "für",
         "off": "aus",
         "min": "min",
@@ -133,6 +144,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         UNLOCKED: "unlocked",
         RULE_LOCK: "Lock",
         RULE_UNLOCK: "Unlock",
+        "log_rule": "Rule",
+        SRC_DEVICE: "operated at the lock",
+        SRC_USER: "via Home Assistant (user)",
+        SRC_HA: "via Home Assistant (automation)",
         "for": "for",
         "off": "off",
         "min": "min",
@@ -334,6 +349,8 @@ class DoorGuardController:
         self.automation_enabled = True
         self.paused_until: datetime | None = None
         self.last_action: dict[str, Any] | None = None
+        self.log: list[dict[str, Any]] = []
+        self._lock_context: tuple[Any, float] | None = None
         self.open_too_long = False
         self.battery_low = False
         self._full_sent: bool | None = None     # None = noch nicht ausgewertet
@@ -417,20 +434,82 @@ class DoorGuardController:
                 if self.paused_until
                 else None,
                 "last_action": self.last_action,
+                "log": self.log,
                 "battery_low": self.battery_low,
                 "full_sent": self._full_sent,
             }
         )
         self._notify_dispatch()
 
-    async def _record(self, action: str, reason: str, result: str) -> None:
+    def _presence_summary(self) -> str:
+        """Anwesenheit kompakt: home, away, unknown (leer ohne Personen)."""
+        states = self._home_states()
+        if not states:
+            return ""
+        if any(state is True for state in states):
+            return "home"
+        return "away" if all(state is False for state in states) else "unknown"
+
+    async def _record(
+        self, action: str, reason: str, result: str, *, log: bool = True
+    ) -> None:
         self.last_action = {
             "time": dt_util.utcnow().isoformat(),
             "action": action,
             "reason": reason,
             "result": result,
         }
+        if log:
+            self._append_log(action, SRC_RULE, reason, result)
         await self._async_save()
+        if log:
+            await self._async_logbook(action, SRC_RULE, reason, result)
+
+    def _append_log(
+        self,
+        action: str,
+        source: str,
+        reason: str,
+        result: str,
+        user_id: str | None = None,
+    ) -> None:
+        """Protokolleintrag anhängen (gespeichert wird vom Aufrufer)."""
+        entry: dict[str, Any] = {
+            "time": dt_util.utcnow().isoformat(),
+            "action": action,
+            "source": source,
+            "reason": reason,
+            "result": result,
+            "contact": self._contact_state(),
+            "presence": self._presence_summary(),
+        }
+        if user_id:
+            entry["user_id"] = user_id
+        self.log = [*self.log, entry][-LOG_MAX:]
+
+    async def _async_logbook(
+        self, action: str, source: str, reason: str, result: str
+    ) -> None:
+        """Eintrag auch im Home-Assistant-Logbuch festhalten."""
+        if not self.hass.services.has_service("logbook", "log"):
+            return
+        lang = _lang(self.hass)
+        source_text = lang["log_rule"] if source == SRC_RULE else lang[source]
+        message = f"{lang.get(action, action)}: {source_text}"
+        if reason and reason != "manual":
+            message += f" ({reason})"
+        message += f" – {result}"
+        await async_safe_call(
+            self.hass,
+            "logbook",
+            "log",
+            {
+                "name": self._name,
+                "message": message,
+                "entity_id": self._opt(CONF_LOCK),
+                "domain": DOMAIN,
+            },
+        )
 
     # --- Lebenszyklus --------------------------------------------------------
 
@@ -440,6 +519,7 @@ class DoorGuardController:
         if raw := stored.get("paused_until"):
             self.paused_until = dt_util.parse_datetime(raw)
         self.last_action = stored.get("last_action")
+        self.log = list(stored.get("log") or [])
         self.battery_low = bool(stored.get("battery_low", False))
         self._full_sent = stored.get("full_sent")
         self._schedule_pause_end()
@@ -655,7 +735,11 @@ class DoorGuardController:
         lang = _lang(self.hass)
         if self.last_action:
             self.last_action = {**self.last_action, "result": "failed"}
-            await self._async_save()
+        self._append_log(
+            action, SRC_RULE, f"{lang[target]}: {current}", "failed"
+        )
+        await self._async_save()
+        await self._async_logbook(action, SRC_RULE, f"{lang[target]}: {current}", "failed")
         await self._notifier.async_send(
             _fmt(lang["failed"], name=self._name, target=lang[target], state=current),
             kind="failed",
@@ -668,24 +752,43 @@ class DoorGuardController:
         old = event.data.get("old_state")
         if new is None or old is None or new.state == old.state:
             return
+        if new.state in _TRANSIENT:
+            # der Verursacher steht oft nur am Zwischenzustand (locking/unlocking)
+            self._lock_context = (new.context, time.monotonic())
+            return
         if new.state not in (LOCKED, UNLOCKED) or old.state in _IGNORED_STATES:
             return
         if self._own_target == new.state and time.monotonic() < self._own_until:
             self._own_target = None
+            self._lock_context = None
             return
         if new.state == LOCKED:
             self._pending_lock = None
-        if self._opt(CONF_MANUAL_OVERRIDE) == MANUAL_PAUSE:
+        action = RULE_LOCK if new.state == LOCKED else RULE_UNLOCK
+        context = new.context
+        if self._lock_context and time.monotonic() - self._lock_context[1] < OWN_ACTION_WINDOW:
+            if not (context.user_id or context.parent_id):
+                context = self._lock_context[0]
+        self._lock_context = None
+        if context.user_id:
+            source = SRC_USER
+        elif context.parent_id:
+            source = SRC_HA
+        else:
+            source = SRC_DEVICE
+        pause = self._opt(CONF_MANUAL_OVERRIDE) == MANUAL_PAUSE
+        result = "manual_pause" if pause else "manual"
+        self._append_log(action, source, "manual", result, context.user_id)
+        if pause:
             minutes = float(
                 self._opt(CONF_MANUAL_PAUSE_MINUTES, DEFAULT_MANUAL_PAUSE_MINUTES)
             )
             self.paused_until = dt_util.utcnow() + timedelta(minutes=minutes)
             self._schedule_pause_end()
-            await self._record(
-                RULE_LOCK if new.state == LOCKED else RULE_UNLOCK,
-                "manual",
-                "manual_pause",
-            )
+            await self._record(action, "manual", "manual_pause", log=False)
+        else:
+            await self._async_save()
+        await self._async_logbook(action, source, "manual", result)
 
     def _schedule_pause_end(self) -> None:
         self._cancel_timer("pause_end")
