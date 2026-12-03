@@ -687,3 +687,110 @@ async def test_log_is_capped_and_survives_restart(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_reload(entry.hub_id)
     await hass.async_block_till_done()
     assert len(hass.data[DOMAIN][entry.entry_id].log) == LOG_MAX
+
+
+# --- Erneut abschließen nach manuellem Aufschließen ---------------------------
+
+
+async def _relock_setup(hass: HomeAssistant, **over):
+    entry = make_entry(domain=DOMAIN, title="Door", data={
+        **BASE, "presence_entities": [PERSON], "lock_when_away": True,
+        "lock_away_minutes": 3, "lock_relock_minutes": 5, **over})
+    entry.add_to_hass(hass)
+    hass.states.async_set(LOCK, "locked")
+    hass.states.async_set(CONTACT, "off")
+    hass.states.async_set(PERSON, "not_home")
+    assert await hass.config_entries.async_setup(entry.hub_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def _unlock_by_hand(hass: HomeAssistant) -> None:
+    hass.states.async_set(LOCK, "unlocking")
+    hass.states.async_set(LOCK, "unlocked")
+    await hass.async_block_till_done()
+
+
+async def test_relock_after_manual_unlock_when_away(hass: HomeAssistant) -> None:
+    calls = async_mock_service(hass, "lock", "lock")
+    await _relock_setup(hass)
+    await _unlock_by_hand(hass)
+    await _advance(hass, minutes=4)
+    assert calls == []
+    await _advance(hass, minutes=6)
+    assert len(calls) == 1 and calls[0].data["entity_id"] == LOCK
+    assert _entries(hass)[0]["reason"] == "relock" and _entries(hass)[0]["result"] == "ok"
+
+
+async def test_relock_cancelled_when_someone_returns(hass: HomeAssistant) -> None:
+    calls = async_mock_service(hass, "lock", "lock")
+    await _relock_setup(hass)
+    await _unlock_by_hand(hass)
+    hass.states.async_set(PERSON, "home")
+    await hass.async_block_till_done()
+    await _advance(hass, minutes=10)
+    assert calls == []
+
+
+async def test_relock_not_started_when_someone_is_home(hass: HomeAssistant) -> None:
+    calls = async_mock_service(hass, "lock", "lock")
+    await _relock_setup(hass)
+    hass.states.async_set(PERSON, "home")
+    await hass.async_block_till_done()
+    await _unlock_by_hand(hass)
+    await _advance(hass, minutes=10)
+    assert calls == []
+
+
+async def test_relock_cancelled_when_locked_again_and_off_by_default(hass: HomeAssistant) -> None:
+    calls = async_mock_service(hass, "lock", "lock")
+    await _relock_setup(hass)
+    await _unlock_by_hand(hass)
+    hass.states.async_set(LOCK, "locked")
+    await hass.async_block_till_done()
+    await _advance(hass, minutes=10)
+    assert calls == []
+    await hass.config_entries.async_unload(next(iter(hass.config_entries.async_entries(DOMAIN))).entry_id)
+
+
+async def test_relock_disabled_without_minutes(hass: HomeAssistant) -> None:
+    calls = async_mock_service(hass, "lock", "lock")
+    await _relock_setup(hass, lock_relock_minutes=0)
+    await _unlock_by_hand(hass)
+    await _advance(hass, minutes=10)
+    assert calls == []
+
+
+async def test_relock_ignores_manual_pause_but_not_automation_switch(hass: HomeAssistant) -> None:
+    calls = async_mock_service(hass, "lock", "lock")
+    entry = await _relock_setup(hass, manual_override="pause")
+    await _unlock_by_hand(hass)
+    assert hass.states.get("switch.door_automation").attributes["paused_until"]
+    await _advance(hass, minutes=6)
+    assert len(calls) == 1                      # trotz Pause
+    hass.states.async_set(LOCK, "unlocked")
+    await hass.async_block_till_done()
+    ctrl = hass.data[DOMAIN][entry.entry_id]
+    ctrl.automation_enabled = False
+    await _advance(hass, minutes=6)
+    assert len(calls) == 1                      # Automatik aus
+
+
+async def test_relock_after_unlock_via_home_assistant_user(hass: HomeAssistant) -> None:
+    from homeassistant.core import Context
+
+    calls = async_mock_service(hass, "lock", "lock")
+    await _relock_setup(hass)
+    hass.states.async_set(LOCK, "unlocking", context=Context(user_id="u1"))
+    hass.states.async_set(LOCK, "unlocked")
+    await hass.async_block_till_done()
+    await _advance(hass, minutes=6)
+    assert len(calls) == 1
+
+
+async def test_relock_validation(hass: HomeAssistant) -> None:
+    from custom_components.ha_housekeeper.flows.door_guard import _validate_dg
+
+    base = {"presence_entities": [PERSON], "mobile_enabled": False}
+    assert _validate_dg({**base, "lock_relock_minutes": 5}) == {"base": "relock_needs_away"}
+    assert _validate_dg({**base, "lock_relock_minutes": 5, "lock_when_away": True}) == {}

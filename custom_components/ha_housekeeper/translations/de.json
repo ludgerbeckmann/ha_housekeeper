@@ -722,12 +722,14 @@
                 "lock_time": "Uhrzeit (täglich)",
                 "lock_when_away": "Abschließen, wenn alle weg sind",
                 "lock_away_minutes": "Wartezeit, wenn alle weg sind (Minuten)",
+                "lock_relock_minutes": "Erneut abschließen nach manuellem Aufschließen (Minuten, 0 = aus)",
                 "lock_closed_seconds": "Abschließen, wenn die Tür so lange geschlossen ist (Sekunden, 0 = aus)",
                 "lock_only_if_on": "Nur wenn an",
                 "lock_skip_if_on": "Nicht wenn an"
               },
               "data_description": {
                 "lock_when_away": "Braucht die Personen für die Anwesenheit. Kommt in der Wartezeit jemand zurück, wird abgebrochen.",
+                "lock_relock_minutes": "Braucht „Abschließen, wenn alle weg sind“. Wird das Schloss auf anderem Weg als durch eine Aufschließen-Regel dieser Tür aufgeschlossen, während alle weg sind, wird nach dieser Zeit wieder abgeschlossen, außer jemand kommt vorher zurück.",
                 "lock_closed_seconds": "Braucht den Türkontakt.",
                 "lock_only_if_on": "Alle gewählten Entitäten müssen an sein. Bei unklarem Zustand wird trotzdem abgeschlossen.",
                 "lock_skip_if_on": "Ist eine der Entitäten an, wird nicht abgeschlossen."
@@ -835,12 +837,14 @@
                 "lock_time": "Uhrzeit (täglich)",
                 "lock_when_away": "Abschließen, wenn alle weg sind",
                 "lock_away_minutes": "Wartezeit, wenn alle weg sind (Minuten)",
+                "lock_relock_minutes": "Erneut abschließen nach manuellem Aufschließen (Minuten, 0 = aus)",
                 "lock_closed_seconds": "Abschließen, wenn die Tür so lange geschlossen ist (Sekunden, 0 = aus)",
                 "lock_only_if_on": "Nur wenn an",
                 "lock_skip_if_on": "Nicht wenn an"
               },
               "data_description": {
                 "lock_when_away": "Braucht die Personen für die Anwesenheit. Kommt in der Wartezeit jemand zurück, wird abgebrochen.",
+                "lock_relock_minutes": "Braucht „Abschließen, wenn alle weg sind“. Wird das Schloss auf anderem Weg als durch eine Aufschließen-Regel dieser Tür aufgeschlossen, während alle weg sind, wird nach dieser Zeit wieder abgeschlossen, außer jemand kommt vorher zurück.",
                 "lock_closed_seconds": "Braucht den Türkontakt.",
                 "lock_only_if_on": "Alle gewählten Entitäten müssen an sein. Bei unklarem Zustand wird trotzdem abgeschlossen.",
                 "lock_skip_if_on": "Ist eine der Entitäten an, wird nicht abgeschlossen."
@@ -914,6 +918,7 @@
         "alert_needs_contact": "Für die Warnung „Tür zu lange offen“ wird ein Türkontakt benötigt (oder die Warnung auf 0 setzen).",
         "no_contact": "Dieser Auslöser benötigt einen Türkontakt in den Einstellungen.",
         "no_presence_entities": "Wähle zuerst in den Einstellungen dieser Tür Personen für die Anwesenheit.",
+        "relock_needs_away": "Das erneute Abschließen braucht „Abschließen, wenn alle weg sind“.",
         "no_workday_sensor": "Für die Uhrzeit an freien Tagen wird der Arbeitstag-Sensor benötigt.",
         "battery_needs_sensor": "Ladesensor und Voll-Meldung brauchen einen Batteriesensor.",
         "battery_threshold_invalid": "„Voll ab“ muss über der Warnschwelle liegen."

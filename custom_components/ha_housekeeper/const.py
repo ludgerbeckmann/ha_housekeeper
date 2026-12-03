@@ -258,6 +258,7 @@ CONF_UNLOCK_SKIP_IF = "unlock_skip_if_on"
 CONF_LOCK_TIME = "lock_time"                     # Uhrzeit zum Abschließen
 CONF_LOCK_AWAY = "lock_when_away"                # Abschließen, wenn alle weg sind
 CONF_LOCK_AWAY_MINUTES = "lock_away_minutes"
+CONF_LOCK_RELOCK = "lock_relock_minutes"            # nach manuellem Aufschließen erneut abschließen (0 = aus)
 CONF_LOCK_CLOSED = "lock_closed_seconds"         # Abschließen, wenn die Tür so lange geschlossen ist (0 = aus)
 CONF_LOCK_ONLY_IF = "lock_only_if_on"
 CONF_LOCK_SKIP_IF = "lock_skip_if_on"

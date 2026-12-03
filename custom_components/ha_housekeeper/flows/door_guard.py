@@ -28,6 +28,7 @@ from ..const import (
     CONF_LOCK_AWAY,
     CONF_LOCK_AWAY_MINUTES,
     CONF_LOCK_CLOSED,
+    CONF_LOCK_RELOCK,
     CONF_LOCK_ONLY_IF,
     CONF_LOCK_SKIP_IF,
     CONF_LOCK_TIME,
@@ -201,6 +202,9 @@ def _dg_schema(
         )
     ] = _number(0, 1440, "min")
     lock[
+        vol.Required(CONF_LOCK_RELOCK, default=defaults.get(CONF_LOCK_RELOCK, 0) or 0)
+    ] = _number(0, 1440, "min")
+    lock[
         vol.Required(CONF_LOCK_CLOSED, default=defaults.get(CONF_LOCK_CLOSED, 0) or 0)
     ] = _number(0, 3600, "s")
     lock.update(
@@ -254,6 +258,8 @@ def _validate_dg(user_input: dict[str, Any]) -> dict[str, str]:
         return errors
     if float(user_input.get(CONF_OPEN_ALERT_MINUTES) or 0) > 0 and not user_input.get(CONF_CONTACT):
         return {"base": "alert_needs_contact"}
+    if float(user_input.get(CONF_LOCK_RELOCK) or 0) > 0 and not user_input.get(CONF_LOCK_AWAY):
+        return {"base": "relock_needs_away"}
     if float(user_input.get(CONF_LOCK_CLOSED) or 0) > 0 and not user_input.get(CONF_CONTACT):
         return {"base": "no_contact"}
     needs_presence = (
@@ -279,7 +285,7 @@ def dg_data(flat: dict[str, Any]) -> dict[str, Any]:
     """Eingaben speichern: geleerte optionale Felder auf None, ältere Regeln nur auf Wunsch löschen."""
     data = {**_with_cleared(flat), **{key: None for key in _CLEARABLE if key not in flat}}
     data.pop(CONF_NAME, None)
-    for key in (CONF_LOCK_CLOSED,):
+    for key in (CONF_LOCK_CLOSED, CONF_LOCK_RELOCK):
         data[key] = int(data.get(key) or 0)
     for key in (CONF_BATTERY_LOW, CONF_BATTERY_FULL):
         if key in data:
