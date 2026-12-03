@@ -722,12 +722,14 @@
                 "lock_time": "Time (daily)",
                 "lock_when_away": "Lock when everyone is away",
                 "lock_away_minutes": "Wait when everyone is away (minutes)",
+                "lock_relock_minutes": "Lock again after manual unlocking (minutes, 0 = off)",
                 "lock_closed_seconds": "Lock when the door has been closed for (seconds, 0 = off)",
                 "lock_only_if_on": "Only if on",
                 "lock_skip_if_on": "Not if on"
               },
               "data_description": {
                 "lock_when_away": "Needs the people for presence. If someone returns during the wait, it is cancelled.",
+                "lock_relock_minutes": "Needs “Lock when everyone is away”. If the lock is unlocked in any way other than by an unlock rule of this door while everyone is away, it is locked again after this time, unless someone returns first.",
                 "lock_closed_seconds": "Needs the door contact.",
                 "lock_only_if_on": "All selected entities must be on. If a state is unclear, it still locks.",
                 "lock_skip_if_on": "If one of the entities is on, nothing is locked."
@@ -835,12 +837,14 @@
                 "lock_time": "Time (daily)",
                 "lock_when_away": "Lock when everyone is away",
                 "lock_away_minutes": "Wait when everyone is away (minutes)",
+                "lock_relock_minutes": "Lock again after manual unlocking (minutes, 0 = off)",
                 "lock_closed_seconds": "Lock when the door has been closed for (seconds, 0 = off)",
                 "lock_only_if_on": "Only if on",
                 "lock_skip_if_on": "Not if on"
               },
               "data_description": {
                 "lock_when_away": "Needs the people for presence. If someone returns during the wait, it is cancelled.",
+                "lock_relock_minutes": "Needs “Lock when everyone is away”. If the lock is unlocked in any way other than by an unlock rule of this door while everyone is away, it is locked again after this time, unless someone returns first.",
                 "lock_closed_seconds": "Needs the door contact.",
                 "lock_only_if_on": "All selected entities must be on. If a state is unclear, it still locks.",
                 "lock_skip_if_on": "If one of the entities is on, nothing is locked."
@@ -914,6 +918,7 @@
         "alert_needs_contact": "The \"door open too long\" warning needs a door contact (or set the warning to 0).",
         "no_contact": "This trigger needs a door contact in the settings.",
         "no_presence_entities": "Choose people for presence in the settings of this door first.",
+        "relock_needs_away": "Locking again needs “Lock when everyone is away”.",
         "no_workday_sensor": "The time on days off needs the workday sensor.",
         "battery_needs_sensor": "The charging sensor and the full message need a battery sensor.",
         "battery_threshold_invalid": "“Full from” must be above the warning threshold."

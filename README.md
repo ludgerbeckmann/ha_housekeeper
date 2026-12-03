@@ -203,6 +203,11 @@ nicht eintragen) und der **Arbeitstag-Sensor** (Binärsensor, an = Arbeits- oder
 
 - **Uhrzeit** (täglich).
 - **Abschließen, wenn alle weg sind**, mit Wartezeit (Standard 3 Minuten; kommt in der Zeit jemand zurück, wird abgebrochen).
+- **Erneut abschließen nach manuellem Aufschließen** (Minuten, 0 = aus, braucht „Abschließen, wenn alle weg sind“): Wird das
+  Schloss aufgeschlossen, während alle weg sind (am Schloss, über Home Assistant oder durch eine andere Automatisierung, nicht durch
+  eine Aufschließen-Regel dieses Türwächters), wird nach dieser Zeit wieder abgeschlossen. Kommt vorher jemand zurück oder wird das
+  Schloss wieder zugemacht, entfällt es. Es gelten die Türkontakt-Prüfung und „Nur wenn an“/„Nicht wenn an“ des Abschließens; die
+  Pause nach manueller Bedienung stoppt es nicht, nur der Schalter **Automatik**. Im Protokoll steht der Grund `relock`.
 - **Abschließen, wenn die Tür X Sekunden geschlossen ist** (0 = aus, braucht den Türkontakt).
 - **Nur wenn an** / **Nicht wenn an** wie beim Aufschließen; bei unklarem Zustand wird **trotzdem abgeschlossen**.
 

@@ -41,6 +41,7 @@ from .const import (
     CONF_LOCK_AWAY,
     CONF_LOCK_AWAY_MINUTES,
     CONF_LOCK_CLOSED,
+    CONF_LOCK_RELOCK,
     CONF_LOCK_ONLY_IF,
     CONF_LOCK_SKIP_IF,
     CONF_LOCK_TIME,
@@ -398,9 +399,11 @@ class DoorGuardController:
     def _paused(self) -> bool:
         return bool(self.paused_until and dt_util.utcnow() < self.paused_until)
 
-    async def _async_run_rule(self, rule: dict[str, Any], reason: str) -> None:
+    async def _async_run_rule(
+        self, rule: dict[str, Any], reason: str, *, ignore_pause: bool = False
+    ) -> None:
         """Regelaktion ausführen, wenn die Bedingungen der Regel erfüllt sind."""
-        if self.automation_enabled and not self._paused():
+        if self.automation_enabled and (ignore_pause or not self._paused()):
             ids = [*(rule.get(R_ONLY_IF_ON) or []), *(rule.get(R_SKIP_IF_ON) or [])]
             on = {e: entity_on(self.hass.states.get(e)) for e in ids}
             why = evaluate_conditions(rule, rule[R_ACTION], self._home_states(), on)
@@ -408,7 +411,7 @@ class DoorGuardController:
                 _LOGGER.debug("%s: Regel %s übersprungen (%s)", self._name, rule.get(R_ID), why)
                 await self._record(rule[R_ACTION], f"{reason} ({why})", "skipped")
                 return
-        await self.async_run_action(rule[R_ACTION], reason)
+        await self.async_run_action(rule[R_ACTION], reason, ignore_pause=ignore_pause)
 
     def _notify_dispatch(self) -> None:
         async_dispatcher_send(self.hass, signal_update(self.entry.entry_id))
@@ -636,6 +639,7 @@ class DoorGuardController:
         self._presence_was[rule_id] = met
         if not met:
             self._cancel_timer(key)
+            self._cancel_timer("relock")
             return
         if was:
             return
@@ -653,17 +657,20 @@ class DoorGuardController:
 
     # --- Ausführung ------------------------------------------------------------
 
-    async def async_run_action(self, action: str, reason: str) -> None:
+    async def async_run_action(
+        self, action: str, reason: str, *, ignore_pause: bool = False
+    ) -> None:
         """Regelaktion ausführen, sofern Automatik aktiv und nicht pausiert."""
         if not self.automation_enabled:
             _LOGGER.debug("%s: Automatik aus, Aktion %s übersprungen", self._name, action)
             return
         now = dt_util.utcnow()
         if self.paused_until:
-            if now < self.paused_until:
+            if now < self.paused_until and not ignore_pause:
                 _LOGGER.debug("%s: pausiert, Aktion %s übersprungen", self._name, action)
                 return
-            self.paused_until = None
+            if now >= self.paused_until:
+                self.paused_until = None
 
         if action == RULE_LOCK:
             contact_state = self._contact_state()
@@ -761,9 +768,12 @@ class DoorGuardController:
         if self._own_target == new.state and time.monotonic() < self._own_until:
             self._own_target = None
             self._lock_context = None
+            if new.state == LOCKED:
+                self._cancel_timer("relock")
             return
         if new.state == LOCKED:
             self._pending_lock = None
+            self._cancel_timer("relock")
         action = RULE_LOCK if new.state == LOCKED else RULE_UNLOCK
         context = new.context
         if self._lock_context and time.monotonic() - self._lock_context[1] < OWN_ACTION_WINDOW:
@@ -789,6 +799,31 @@ class DoorGuardController:
         else:
             await self._async_save()
         await self._async_logbook(action, source, "manual", result)
+        if new.state == UNLOCKED:
+            self._start_relock()
+
+    # --- Erneut abschließen nach manuellem Aufschließen -----------------------
+
+    def _relock_rule(self) -> dict[str, Any] | None:
+        return next((r for r in self._rules() if r.get(R_ID) == "basic:lock_away"), None)
+
+    def _start_relock(self) -> None:
+        """Nach manuellem Aufschließen bei Abwesenheit nach der eingestellten Zeit wieder abschließen."""
+        minutes = float(self._opt(CONF_LOCK_RELOCK, 0) or 0)
+        rule = self._relock_rule()
+        if minutes <= 0 or rule is None:
+            return
+        if not presence_met(PM_ALL_AWAY, self._home_states()):
+            return
+
+        async def _later() -> None:
+            lock = self.hass.states.get(self._opt(CONF_LOCK))
+            if lock is None or lock.state != UNLOCKED:
+                return
+            if presence_met(PM_ALL_AWAY, self._home_states()):
+                await self._async_run_rule(rule, "relock", ignore_pause=True)
+
+        self._set_timer("relock", minutes * 60, _later)
 
     def _schedule_pause_end(self) -> None:
         self._cancel_timer("pause_end")
