@@ -244,7 +244,7 @@ async def test_all_functions_are_subentry_types(hass: HomeAssistant) -> None:
     await hass.async_block_till_done()
     assert set(hub.supported_subentry_types) == {
         "mailbox", "door_guard", "doorbell", "pool_pump",
-        "updater", "task_planner", "alarm_clock", "integration_monitor", "llm_usage", "ir_remote", "consumption_guard", "freshness_guard", "energy_monitor", "energy_cost"}
+        "updater", "alarm_clock", "integration_monitor", "llm_usage", "ir_remote", "consumption_guard", "freshness_guard", "energy_monitor", "energy_cost"}
 
 
 async def _new_updater(hass, data):
@@ -333,3 +333,43 @@ async def test_removed_function_subentry_is_deleted_on_setup(hass: HomeAssistant
     await hass.async_block_till_done()
     assert hub.state is ConfigEntryState.LOADED
     assert not any(s.subentry_type == "knx_sonos" for s in hub.subentries.values())
+
+
+async def test_removed_task_planner_is_deleted_on_setup(hass: HomeAssistant) -> None:
+    """Bestehende Aufgabenplaner-Einträge (Funktion entfernt) werden beim Start samt Zustand gelöscht."""
+    old = make_entry(domain=DOMAIN, title="Planer", data={"function_type": "task_planner", "tasks": []})
+    old.add_to_hass(hass)
+    hub = hass.config_entries.async_get_entry(old.hub_id)
+    assert any(s.subentry_type == "task_planner" for s in hub.subentries.values())
+    assert await hass.config_entries.async_setup(old.hub_id)
+    await hass.async_block_till_done()
+    assert hub.state is ConfigEntryState.LOADED
+    assert not any(s.subentry_type == "task_planner" for s in hub.subentries.values())
+
+
+async def test_renamed_functions_keep_instances_and_fix_titles(hass: HomeAssistant) -> None:
+    """Umbenannte Funktionen (Verbrauchsmonitor, Sensormonitor): alte Titel werden auf den neuen Namen gebracht."""
+    from custom_components.ha_housekeeper.const import instance_name, instance_title
+
+    assert instance_name("Verbrauchswächter: Wasser") == "Wasser"
+    assert instance_name("Consumption guard: Water") == "Water"
+    assert instance_name("Aktualitätswächter") == ""
+    assert instance_name("Sensormonitor: Zähler") == "Zähler"
+    assert instance_title(hass, "consumption_guard", "Wasser") == "Consumption monitor: Wasser"
+    assert instance_title(hass, "freshness_guard", "") == "Sensor monitor"
+
+
+async def test_old_titles_of_renamed_functions_are_migrated_on_setup(hass: HomeAssistant) -> None:
+    for old_title, function, data in (
+        ("Verbrauchswächter: Wasser", "consumption_guard", {"consumption_sensor": "sensor.w", "threshold": 1}),
+        ("Aktualitätswächter", "freshness_guard", {"freshness_sensors": ["sensor.z"]}),
+    ):
+        entry = make_entry(domain=DOMAIN, title=old_title, data={"function_type": function, **data})
+        entry.add_to_hass(hass)
+        hub = hass.config_entries.async_get_entry(entry.hub_id)
+        assert await hass.config_entries.async_setup(entry.hub_id)
+        await hass.async_block_till_done()
+        title = next(iter(hub.subentries.values())).title
+        assert "wächter" not in title and "guard" not in title.lower()
+        assert title in {"Consumption monitor: Wasser", "Sensor monitor"}
+        await hass.config_entries.async_unload(entry.hub_id)

@@ -1,7 +1,7 @@
 [![Validate](https://github.com/ludgerbeckmann/ha_housekeeper/actions/workflows/validate.yml/badge.svg)](https://github.com/ludgerbeckmann/ha_housekeeper/actions/workflows/validate.yml)
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/custom-components/hacs)
 
-Eine Custom Integration mit **14 Smart-Home-Funktionen** in einer Installation: Briefkasten, Türwächter,
+Eine Custom Integration mit **13 Smart-Home-Funktionen** in einer Installation: Briefkasten, Türwächter,
 Türklingel, Pool, Wecker, Stromkosten und mehr. Es gibt **einen Hub „Funktionen“**; jede **Instanz** (eine
 Klingel, ein Pool, ein Wecker …) ist ein **Untereintrag** dieses Hubs mit eigenem Gerät und eigenen Einstellungen.
 Alle Einstellungen sind Formulare in Home Assistant, es ist kein YAML nötig.
@@ -30,7 +30,6 @@ Jede Funktion ist ein eigener Abschnitt weiter unten (Link in der ersten Spalte)
 | Funktion | Beschreibung |
 | --- | --- |
 | [Poolsteuerung](#poolsteuerung) | Schaltet die Poolpumpe nach Zeitplan und erkennt Trockenlauf über einen Leistungssensor |
-| [Aufgabenplaner](#aufgabenplaner) | Führt frei definierte Aktionen aus, wenn Auslöser eintreten (Zeitpunkte, Monatstage, Sonnenstand, Zustände, Grenzwerte) |
 
 ### Energie und Kosten
 
@@ -38,7 +37,7 @@ Jede Funktion ist ein eigener Abschnitt weiter unten (Link in der ersten Spalte)
 | --- | --- |
 | [Energiemonitor](#energiemonitor) | Teilt Netzbezug und PV-Eigenverbrauch zeitgleich anteilig auf zwei Wohneinheiten auf und rechnet die Verrechnung aus |
 | [Stromkosten](#stromkosten) | Zählt Energie und Kosten eines vorhandenen Geräts (Steckdose mit Leistungsmessung oder Energiezähler) mit, mit festem Preis oder dynamischem Tarif |
-| [Verbrauchswächter](#verbrauchswächter) | Meldet, wenn ein Durchfluss oder eine Leistung (z. B. Wasser, Strom) länger als eine eingestellte Zeit am Stück über einer Schwelle liegt |
+| [Verbrauchsmonitor](#verbrauchsmonitor) | Meldet, wenn ein Durchfluss oder eine Leistung (z. B. Wasser, Strom) länger als eine eingestellte Zeit am Stück über einer Schwelle liegt |
 | [LLM-Verbrauch](#llm-verbrauch) | Überwacht Kosten und Restguthaben eines LLM-API-Kontos (Anthropic, OpenAI) mit Verlauf und Warnungen bei niedrigem Guthaben oder hohem Verbrauch |
 
 ### Wartung
@@ -47,7 +46,7 @@ Jede Funktion ist ein eigener Abschnitt weiter unten (Link in der ersten Spalte)
 | --- | --- |
 | [Home Assistant Updater](#home-assistant-updater) | Meldet oder installiert Updates (Home Assistant, Add-ons, ESPHome und ESPHome-Geräte) nach Wochentag und Uhrzeit oder sobald ein Update verfügbar wird |
 | [Integrationsmonitor](#integrationsmonitor) | Überwacht alle Integrationen auf Fehler oder lauter nicht verfügbare Entitäten, meldet Störungen und lädt ausgewählte Integrationen neu oder deaktiviert/aktiviert sie |
-| [Aktualitätswächter](#aktualitätswächter) | Meldet, wenn ein Sensor (z. B. ein Wasserzähler) zu lange keine Werte mehr gesendet hat |
+| [Sensormonitor](#sensormonitor) | Meldet, wenn ein Sensor (z. B. ein Wasserzähler) zu lange keine Werte mehr gesendet hat |
 
 Dazu kommen die [Reparaturhinweise](#reparaturhinweise), die fehlende Entitäten und Geräte in den Einstellungen melden.
 
@@ -69,7 +68,7 @@ kopieren und neu starten.
 Der **Hub „Funktionen“** wird ohne weitere Abfrage angelegt (es gibt nur einen). **Instanzen** fügst du
 über die Schaltflächen am Hub hinzu: **„Briefkasten hinzufügen“, „Türwächter hinzufügen“,
 „Klingel hinzufügen“, „Pool hinzufügen“, „Updater hinzufügen“,
-„Aufgabenplaner hinzufügen“, „Wecker hinzufügen“, „Integrationsmonitor hinzufügen“, „LLM-Verbrauch hinzufügen“, „IR-Fernbedienung hinzufügen“, „Verbrauchswächter hinzufügen“, „Aktualitätswächter hinzufügen“, „Energiemonitor hinzufügen“, „Stromkosten hinzufügen“**. Jede Instanz hat ihr Zahnrad
+„Wecker hinzufügen“, „Integrationsmonitor hinzufügen“, „LLM-Verbrauch hinzufügen“, „IR-Fernbedienung hinzufügen“, „Verbrauchsmonitor hinzufügen“, „Sensormonitor hinzufügen“, „Energiemonitor hinzufügen“, „Stromkosten hinzufügen“**. Jede Instanz hat ihr Zahnrad
 (*Neu konfigurieren*) und ihr eigenes Gerät. Voraussetzung ist Home Assistant 2025.3 oder neuer.
 
 **Namen:** Beim Anlegen gibst du nur den Namen der Instanz ein (leer und optional; leer = Funktionsname,
@@ -95,13 +94,13 @@ sofort gespeichert, das Schließen verliert also nichts.
 Nach dem Speichern wird der Eintrag neu geladen. Läuft gerade etwas, das ein Neuladen nicht
 überstünde, **wartet das Neuladen** bis zum Ende und wird dann einmal ausgeführt (mehrere
 Änderungen ergeben nur ein Neuladen): ein klingelnder oder schlummernder **Wecker**, ein
-laufender **Update-Lauf** (auch ein noch offener Bericht nach einem Neustart), eine laufende
-**Aufgabe** und ein **manueller Poolpumpen-Lauf**. Die Einstellungen gelten dann nach dem Ende
+laufender **Update-Lauf** (auch ein noch offener Bericht nach einem Neustart) und ein
+**manueller Poolpumpen-Lauf**. Die Einstellungen gelten dann nach dem Ende
 dieses Vorgangs.
 
 ## Einzelne Elemente ein- und ausschalten
 
-Wecker, Aufgaben, Updater-Zeitpläne, Türklingel-Profile und Türwächter-Regeln haben im Dialog ein Feld **Aktiv**. Ein ausgeschaltetes Element
+Wecker, Updater-Zeitpläne, Türklingel-Profile und Türwächter-Regeln haben im Dialog ein Feld **Aktiv**. Ein ausgeschaltetes Element
 wird ignoriert (Standard: an, bestehende Elemente bleiben aktiv) und in den Listen mit „aus“
 markiert. Bei einem ausgeschalteten Updater-Zeitplan zählen auch seine Updates und
 Benachrichtigungswege nicht für „Verfügbare Updates“ und „Jetzt prüfen“.
@@ -159,8 +158,8 @@ aufgeklappt, „Empfindlichkeit“ (nur in den Einstellungen) ist eingeklappt.
 
 Alle Einstellungen lassen sich später über *Konfigurieren* ändern.
 
-Die Grunddialoge der anderen Funktionen (Türwächter, Türklingel, Home Assistant Updater,
-Aufgabenplaner und die Trockenlauf-Erkennung der Poolsteuerung) haben dieselbe Gliederung
+Die Grunddialoge der anderen Funktionen (Türwächter, Türklingel, Home Assistant Updater
+und die Trockenlauf-Erkennung der Poolsteuerung) haben dieselbe Gliederung
 in **Allgemein** und **Benachrichtigungen**. Die Push-Ziele wählst du überall über die native
 Geräteauswahl der **Companion-App-Geräte**; gesendet wird über deren Dienst
 `notify.mobile_app_…`, nur darüber funktionieren die Aktionen (Briefkasten geleert, Stoppen,
@@ -581,65 +580,6 @@ die Poolpumpe hier neu an (Pumpe, Zeitfenster, Trockenlauf-Einstellungen), passe
 Automationen und Dashboards an die neuen Entity-IDs und die Aktion
 `ha_housekeeper.run_pump` an und entferne danach die alte Integration.
 
-## Aufgabenplaner
-
-Führt **Aktionen** aus, sobald ein **Auslöser** eintritt. Ein Eintrag enthält **mehrere
-Aufgaben**; Benachrichtigungen gehen an die im Eintrag gewählten Wege (App-Push,
-Sprachausgabe, persistente Meldung).
-
-### Aufgaben
-
-Das Zahnrad öffnet **eine Einstellungsseite** (kein Menü) mit den Abschnitten *Allgemein*
-(Name), *Aufgaben* und *Benachrichtigungen*. Unter *Aufgaben* wählst du, ob du eine Aufgabe
-**anlegen**, **bearbeiten** oder **löschen** willst (bei Bearbeiten und Löschen zusätzlich die
-Aufgabe); die Einstellungen werden in jedem Fall gespeichert. Anlegen und Bearbeiten öffnen
-**eine Seite je Aufgabe** mit den Abschnitten *Aufgabe*, *Aktionen* und *Auslöser*. Dort fügst du
-einen Auslöser hinzu, indem du seine Art wählst und absendest: Das Formular der Art öffnet
-sich, danach kommst du zur Aufgabenseite zurück. Auslöser entfernst du in derselben
-Seite per Mehrfachauswahl. Absenden ohne Art speichert die Aufgabe. Eine Aufgabe hat:
-
-- **Name** und einen Schalter *Aufgabe aktiv*
-- **Aktionen**: der Aktionseditor von Home Assistant (Dienstaufrufe, Verzögerungen,
-  Bedingungen, Benachrichtigungen …). In den Aktionen stehen die Variablen `trigger`
-  (`type`, bei Entitäten außerdem `entity_id`, `from_state`, `to_state`) und `task`
-  zur Verfügung.
-- **Auslöser** (einer oder mehrere, jeder löst die Aufgabe aus)
-- **Benachrichtigung** bei Start, Erfolg und Fehler, einzeln schaltbar
-  (Standard: nur bei Fehler)
-
-### Auslöser
-
-| Art | Beschreibung |
-| --- | --- |
-| Wochentag und Uhrzeit | Uhrzeit an den gewählten Wochentagen |
-| Monat | Uhrzeit am **ersten**, **letzten** oder einem **bestimmten Tag** des Monats (hat der Monat weniger Tage, gilt der letzte Tag) |
-| Sonnenaufgang oder -untergang | Zum **Sonnenaufgang** oder **-untergang** deines Standorts, mit **Versatz in Minuten** (negativ = davor, z. B. −30), optional nur an bestimmten Wochentagen |
-| Einmaliger Zeitpunkt | Datum und Uhrzeit, liegt in der Zukunft |
-| Intervall | alle N Minuten, gezählt ab dem Start (Home-Assistant-Start oder Neuladen) |
-| Zustand einer Entität | Wechsel in einen Zielzustand (leer = jede Änderung), optional erst nach N Minuten |
-| Grenzwert eines Sensors | Wert steigt über / fällt unter einen Wert (oder Bereich), optional erst nach N Minuten |
-
-Zustands- und Grenzwertauslöser lösen nur bei der **Flanke** aus (beim Übergang in die
-Bedingung), nicht bei jeder weiteren Änderung. Hält die Bedingung die Mindestdauer nicht
-ein, wird nichts ausgelöst. Auslöser einer Aufgabe lassen sich hinzufügen und entfernen;
-zum Ändern entfernst du einen Auslöser und legst ihn neu an.
-
-### Hinweise
-
-- Eine Aufgabe läuft nie doppelt gleichzeitig; ein neuer Auslöser während des Laufs wird
-  ignoriert.
-- Ein Fehler in den Aktionen (z. B. unbekannter Dienst) gilt als fehlgeschlagen und wird
-  gemeldet.
-- Zeitpunkte, die während eines Neustarts von Home Assistant verstreichen, werden nicht
-  nachgeholt.
-
-### Entitäten
-
-- `switch` **Aufgabenplaner aktiv** (aus = Auslöser starten nichts)
-- `button` je Aufgabe (Name der Aufgabe): führt sie sofort aus, auch bei Pause
-- `sensor` **Letzte Aufgabe** (Zeitstempel; Attribute: Aufgabe, Auslöser, Ergebnis, Fehler)
-- `sensor` **Nächste Aufgabe** (nächster Zeitpunkt aller zeitgesteuerten Aufgaben)
-
 ## Energiemonitor
 
 Teilt **Netzbezug** und **PV-Eigenverbrauch** eines Hauses mit einem gemeinsamen Zweirichtungszähler und zwei
@@ -730,7 +670,9 @@ Alles steht auf **einer Seite** (Anlegen und Zahnrad, der Name ist ein Feld):
 - `sensor` **Energie** (kWh, steigend, im Energie-Dashboard als einzelnes Gerät nutzbar)
 - `sensor` **Kosten heute**, **Kosten Monat**, **Kosten Jahr** und **Kosten gesamt** (Währung von Home Assistant, Attribut `kwh`)
 
-## Verbrauchswächter
+## Verbrauchsmonitor
+
+_Früher „Verbrauchswächter“; bestehende Einträge bleiben erhalten und werden beim Start umbenannt._
 
 Meldet, wenn ein **Durchfluss** oder eine **Leistung** zu lange am Stück anliegt, zum Beispiel Wasser, das länger
 als 15 Minuten läuft (hängende Toilettenspülung, offener Hahn). Eine Instanz überwacht einen Sensor; eine zweite
@@ -766,7 +708,9 @@ Alles steht auf **einer Seite** (Anlegen und Zahnrad, der Name ist ein Feld):
   unter die Schwelle gefallen ist)
 - `switch` **Wächter aktiv** (aus = keine Überwachung; beim Einschalten beginnt die Dauer neu)
 
-## Aktualitätswächter
+## Sensormonitor
+
+_Früher „Aktualitätswächter“; bestehende Einträge bleiben erhalten und werden beim Start umbenannt._
 
 Meldet, wenn ein **Sensor zu lange nichts mehr gesendet** hat, zum Beispiel ein Wasserzähler, dessen Funkverbindung
 ausgefallen ist. Der Zähler behält dann seinen letzten Wert und gilt für den Integrationsmonitor als gesund. Eine

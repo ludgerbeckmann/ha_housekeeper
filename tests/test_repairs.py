@@ -66,8 +66,6 @@ def test_collect_references_per_function() -> None:
     assert refs({"function_type": "updater", "schedules": [
         {"targets": ["update.a", "update.b"], "mobile_targets": ["devX"]}, {"targets": ["update.a"]}]}) == (
         ["update.a", "update.b"], ["devX"])
-    assert refs({"function_type": "task_planner", "tasks": [
-        {"triggers": [{"type": "state", "entity_id": "sensor.t"}, {"type": "weekly"}]}]})[0] == ["sensor.t"]
     assert refs({"function_type": "alarm_clock", "alarms": [
         {"players": ["media_player.a"], "only_if_on": ["binary_sensor.w"],
          "skip_if_on": ["binary_sensor.h"]}]})[0] == [

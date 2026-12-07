@@ -24,7 +24,6 @@ from .ir_remote import IrRemoteController
 from .llm_usage import LlmUsageController
 from .mailbox import MailboxController
 from .pool_pump import PoolPumpController
-from .task_planner import TaskPlannerController
 from .updater import UpdaterController
 
 
@@ -54,8 +53,6 @@ def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
         async_add_entities([UpdaterActiveSwitch(controller)])
     elif isinstance(controller, AlarmClockController):
         async_add_entities([AlarmClockActiveSwitch(controller)])
-    elif isinstance(controller, TaskPlannerController):
-        async_add_entities([TaskPlannerActiveSwitch(controller)])
     elif isinstance(controller, MailboxController):
         async_add_entities([MailboxActiveSwitch(controller)])
     elif isinstance(controller, IntegrationMonitorController):
@@ -189,24 +186,6 @@ class UpdaterActiveSwitch(FunctionEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._controller.async_set_enabled(False)
 
-
-class TaskPlannerActiveSwitch(FunctionEntity, SwitchEntity):
-    """on = Auslöser lösen Aufgaben aus; off = Aufgabenplaner pausiert."""
-
-    _attr_icon = "mdi:clipboard-clock-outline"
-
-    def __init__(self, controller) -> None:
-        super().__init__(controller, "task_planner_active")
-
-    @property
-    def is_on(self) -> bool:
-        return self._controller.enabled
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._controller.async_set_enabled(True)
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._controller.async_set_enabled(False)
 
 
 class AlarmClockActiveSwitch(FunctionEntity, SwitchEntity):

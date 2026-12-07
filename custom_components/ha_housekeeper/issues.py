@@ -61,7 +61,6 @@ from .const import (
     CONF_SCHEDULES,
     CONF_SENSITIVITY_ENTITY,
     CONF_TEMP_ENTITY,
-    CONF_TASKS,
     CONF_TRIGGER_ENTITY,
     CONF_TTS_ENTITY,
     CONF_TTS_PLAYER,
@@ -82,7 +81,6 @@ from .const import (
     FUNCTION_MAILBOX,
     FUNCTION_MONITOR,
     FUNCTION_POOL,
-    FUNCTION_TASK_PLANNER,
     FUNCTION_TITLES,
     FUNCTION_UPDATER,
 )
@@ -143,9 +141,6 @@ def collect_references(entry: ConfigEntry) -> tuple[list[str], list[str]]:
         entities += [str(e) for e in opt("single_targets", []) or []]
         # Zeitpläne mit eigenen TTS-Einstellungen
         entities += _listed(opt(CONF_SCHEDULES, []), CONF_TTS_ENTITY, CONF_TTS_PLAYER)
-    elif function == FUNCTION_TASK_PLANNER:
-        for task in opt(CONF_TASKS, []) or []:
-            entities += _listed(task.get("triggers"), "entity_id")
     elif function == FUNCTION_ALARM:
         entities += _listed(opt(CONF_ALARMS, []), "players", "only_if_on", "skip_if_on")
     elif function == FUNCTION_MONITOR:

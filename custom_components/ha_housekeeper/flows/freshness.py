@@ -1,4 +1,4 @@
-"""Dialoge der Funktion Aktualitätswächter: eine Konfigurationsseite."""
+"""Dialoge der Funktion Sensormonitor: eine Konfigurationsseite."""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def new_fg_data(flat: dict[str, Any]) -> dict[str, Any]:
 
 
 class FreshnessGuardOptions:
-    """Konfigurationsseite des Aktualitätswächters (kein Menü, der Name ist ein Feld)."""
+    """Konfigurationsseite des Sensormonitors (kein Menü, der Name ist ein Feld)."""
 
     async def async_step_fg_settings(
         self, user_input: dict[str, Any] | None = None

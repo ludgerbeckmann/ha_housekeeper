@@ -222,12 +222,6 @@
       "updates_available": {
         "name": "Verfügbare Updates"
       },
-      "task_last_run": {
-        "name": "Letzte Aufgabe"
-      },
-      "task_next_run": {
-        "name": "Nächste Aufgabe"
-      },
       "alarm_next": {
         "name": "Nächster Wecker"
       },
@@ -390,9 +384,6 @@
       },
       "updater_active": {
         "name": "Updater aktiv"
-      },
-      "task_planner_active": {
-        "name": "Aufgabenplaner aktiv"
       },
       "alarm_clock_active": {
         "name": "Wecker aktiv"
@@ -1513,240 +1504,6 @@
         "pump_configured": "Diese Pumpe ist bereits für einen anderen Pool eingerichtet."
       }
     },
-    "task_planner": {
-      "initiate_flow": {
-        "user": "Aufgabenplaner"
-      },
-      "entry_type": "Aufgabenplaner",
-      "step": {
-        "new_task_planner": {
-          "title": "Aufgabenplaner",
-          "description": "Diese Instanz enthält mehrere Aufgaben; du legst sie danach über das Zahnrad (Neu konfigurieren) an. Benachrichtigungen gehen an die hier gewählten Wege.",
-          "sections": {
-            "general": {
-              "name": "Allgemein",
-              "description": "Name des Aufgabenplaners.",
-              "data": {
-                "name": "Name (erscheint als „Aufgabenplaner: Name“)"
-              },
-              "data_description": {
-                "name": "Optional. Leer = „Aufgabenplaner“. Gib nur den Namen der Instanz ein, z. B. „Büro“; der Funktionsname wird automatisch vorangestellt."
-              }
-            },
-            "notifications": {
-              "name": "Benachrichtigungen",
-              "description": "Wie und womit der Aufgabenplaner meldet. Die Meldungen je Aufgabe wählst du bei der Aufgabe.",
-              "data": {
-                "mobile_enabled": "App-Push aktivieren",
-                "mobile_targets": "Push-Ziele (Companion-App-Geräte)",
-                "tts_enabled": "Sprachausgabe aktivieren",
-                "tts_entity": "TTS-Dienst",
-                "tts_player": "Lautsprecher (media_player)",
-                "persistent_enabled": "Persistente Benachrichtigung in Home Assistant"
-              },
-              "data_description": {
-                "mobile_targets": "Geräte mit der Home-Assistant-Companion-App. Mehrere Geräte möglich; gesendet wird über den Dienst notify.mobile_app_… des Geräts."
-              }
-            }
-          }
-        },
-        "tp_settings": {
-          "title": "Aufgabenplaner",
-          "description": "Aufgaben:\n{tasks}\n\nWähle unten, ob du eine Aufgabe anlegen, bearbeiten oder löschen willst. Meldungen gehen an die hier gewählten Wege.",
-          "sections": {
-            "general": {
-              "name": "Allgemein",
-              "description": "Name des Aufgabenplaners.",
-              "data": {
-                "name": "Name (angezeigt als „Aufgabenplaner: Name“)"
-              },
-              "data_description": {
-                "name": "Optional. Leer = „Aufgabenplaner“. Nur den Namen der Instanz eintragen, z. B. „Büro“; der Funktionsname wird automatisch vorangestellt."
-              }
-            },
-            "tasks": {
-              "name": "Aufgaben",
-              "description": "Was willst du mit den Aufgaben tun? Die Einstellungen werden in jedem Fall gespeichert.",
-              "data": {
-                "task_action": "Aktion",
-                "task": "Aufgabe"
-              },
-              "data_description": {
-                "task": "Nötig für „Bearbeiten“ und „Löschen“."
-              }
-            },
-            "notifications": {
-              "name": "Benachrichtigungen",
-              "description": "Wie und womit der Aufgabenplaner meldet. Die Meldungen je Aufgabe wählst du bei der Aufgabe.",
-              "data": {
-                "mobile_enabled": "App-Push aktivieren",
-                "mobile_targets": "Push-Ziele (Companion-App-Geräte)",
-                "tts_enabled": "Sprachausgabe aktivieren",
-                "tts_entity": "TTS-Dienst",
-                "tts_player": "Lautsprecher (media_player)",
-                "persistent_enabled": "Persistente Benachrichtigung in Home Assistant"
-              },
-              "data_description": {
-                "mobile_targets": "Geräte mit der Home-Assistant-Companion-App. Mehrere Geräte möglich; gesendet wird über den Dienst notify.mobile_app_… des Geräts."
-              }
-            }
-          }
-        },
-        "task_edit": {
-          "title": "Aufgabe",
-          "description": "Aufgabe „{task}“. Die Aktionen laufen, sobald einer der Auslöser eintritt. Aktuelle Auslöser:\n{triggers}\n\nUm einen Auslöser hinzuzufügen, wähle unter „Auslöser“ die Art und sende das Formular ab: Das Formular der Art öffnet sich, danach kommst du hierher zurück. Ohne Art absenden speichert die Aufgabe.",
-          "sections": {
-            "task": {
-              "name": "Aufgabe",
-              "data": {
-                "name": "Name",
-                "enabled": "Aufgabe aktiv",
-                "notify_start": "Bei Start melden",
-                "notify_success": "Bei Erfolg melden",
-                "notify_error": "Bei Fehler melden"
-              },
-              "data_description": {
-                "notify_start": "Meldungen gehen an die in den Einstellungen gewählten Wege."
-              }
-            },
-            "run": {
-              "name": "Aktionen",
-              "description": "Laufen, sobald einer der Auslöser eintritt.",
-              "data": {
-                "actions": "Aktionen"
-              },
-              "data_description": {
-                "actions": "Beliebige Home-Assistant-Aktionen, z. B. Dienstaufrufe, Verzögerungen, Bedingungen oder eine Benachrichtigung. In den Aktionen stehen die Variablen trigger und task zur Verfügung."
-              }
-            },
-            "triggers": {
-              "name": "Auslöser",
-              "description": "Ohne Auslöser läuft die Aufgabe nur über ihren Button.",
-              "data": {
-                "trigger_add": "Auslöser hinzufügen",
-                "trigger_remove": "Auslöser entfernen"
-              },
-              "data_description": {
-                "trigger_add": "Art des neuen Auslösers. Leer lassen, um nur zu speichern.",
-                "trigger_remove": "Wähle die Auslöser, die entfernt werden sollen."
-              }
-            }
-          }
-        },
-        "trigger_weekly": {
-          "title": "Auslöser: Wochentag und Uhrzeit",
-          "data": {
-            "time": "Uhrzeit",
-            "weekdays": "Wochentage"
-          }
-        },
-        "trigger_monthly": {
-          "title": "Auslöser: Monat",
-          "data": {
-            "month_mode": "Tag im Monat",
-            "month_day": "Bestimmter Tag",
-            "time": "Uhrzeit"
-          },
-          "data_description": {
-            "month_day": "Nur bei „Bestimmter Tag“. Hat der Monat weniger Tage, gilt der letzte Tag."
-          }
-        },
-        "trigger_sun": {
-          "title": "Auslöser: Sonnenaufgang oder -untergang",
-          "data": {
-            "event": "Ereignis",
-            "offset_minutes": "Versatz (Minuten)",
-            "weekdays": "Wochentage"
-          },
-          "data_description": {
-            "offset_minutes": "Negativ = davor, positiv = danach, z. B. -30 für 30 Minuten vor Sonnenuntergang. Gilt für den Standort deiner Home-Assistant-Installation."
-          }
-        },
-        "trigger_once": {
-          "title": "Auslöser: einmaliger Zeitpunkt",
-          "data": {
-            "at": "Datum und Uhrzeit"
-          }
-        },
-        "trigger_interval": {
-          "title": "Auslöser: Intervall",
-          "data": {
-            "minutes": "Alle … Minuten"
-          },
-          "data_description": {
-            "minutes": "Gezählt ab dem Start des Aufgabenplaners (Home-Assistant-Start oder Neuladen)."
-          }
-        },
-        "trigger_state": {
-          "title": "Auslöser: Entität",
-          "data": {
-            "entity_id": "Entität",
-            "to_state": "Zielzustand",
-            "for_minutes": "Mindestdauer (Minuten, 0 = sofort)"
-          },
-          "data_description": {
-            "to_state": "Zustandstext, z. B. on, home, open. Leer = jede Zustandsänderung."
-          }
-        },
-        "trigger_threshold": {
-          "title": "Auslöser: Grenzwert",
-          "data": {
-            "entity_id": "Sensor",
-            "above": "Über",
-            "below": "Unter",
-            "for_minutes": "Mindestdauer (Minuten, 0 = sofort)"
-          },
-          "data_description": {
-            "above": "Löst aus, wenn der Wert über diesen Wert steigt.",
-            "below": "Löst aus, wenn der Wert unter diesen Wert fällt. Beide Werte gesetzt = Bereich."
-          }
-        },
-        "rename": {
-          "title": "Umbenennen",
-          "description": "Der Name der Instanz. In der Liste erscheint sie als „Funktion: Name“, das Gerät heißt nur „Name“.",
-          "data": {
-            "name": "Name (erscheint als „Aufgabenplaner: Name“)"
-          },
-          "data_description": {
-            "name": "Nur der Name, z. B. „Büro“; der Titel lautet dann „Aufgabenplaner: Büro“. Ein vorangestellter Funktionsname wird entfernt."
-          }
-        }
-      },
-      "error": {
-        "no_method": "Mindestens ein Benachrichtigungsweg mit Ziel muss aktiv sein.",
-        "tts_incomplete": "Für die Sprachausgabe werden TTS-Dienst und Lautsprecher benötigt.",
-        "alert_needs_contact": "Für die Warnung „Tür zu lange offen“ wird ein Türkontakt benötigt (oder die Warnung auf 0 setzen).",
-        "no_contact": "Dieser Auslöser benötigt einen Türkontakt in den Einstellungen.",
-        "door_closed_needs_lock": "Dieser Auslöser ist nur für „Abschließen“ sinnvoll.",
-        "no_weekday": "Mindestens ein Wochentag muss gewählt sein.",
-        "no_targets": "Für den App-Push muss mindestens ein Ziel gewählt sein.",
-        "no_output": "Das Profil braucht mindestens einen Media Player oder App-Push.",
-        "no_tts": "Für die Ansage müssen TTS-Dienst und Text gesetzt sein.",
-        "no_ringtone": "Für den Klingelton muss eine Audiodatei gewählt sein.",
-        "no_temperature": "Für die Heizung muss ein Temperatursensor gewählt sein.",
-        "off_ge_on": "Die Ausschaltschwelle muss unter der Einschaltschwelle liegen.",
-        "too_many_windows": "Maximale Anzahl an Zeitfenstern erreicht.",
-        "start_equals_end": "Beginn und Ende müssen sich unterscheiden.",
-        "min_ge_max": "Die untere Grenze muss unter der oberen liegen.",
-        "profile_in_use": "Das Profil wird noch von Befehlen oder Rückmeldungen verwendet. Lösche oder ändere diese zuerst.",
-        "last_profile": "Das letzte Profil kann nicht gelöscht werden.",
-        "invalid_address": "Ungültige Gruppenadresse.",
-        "dimming_mismatch": "Relatives Dimmen (3.007) und die Aktion „Lautstärke dimmen“ gehören zusammen.",
-        "mute_set_needs_switch": "„Stumm (Wert)“ braucht den Datentyp Schalten (1.001).",
-        "no_update_selected": "Mindestens ein Update muss gewählt sein.",
-        "invalid_window": "Das Zeitfenster braucht Beginn und Ende, und beide dürfen nicht gleich sein.",
-        "no_actions": "Mindestens eine Aktion muss definiert sein.",
-        "invalid_datetime": "Ungültiges Datum.",
-        "in_past": "Der Zeitpunkt liegt in der Vergangenheit.",
-        "for_needs_state": "Eine Mindestdauer braucht einen Zielzustand.",
-        "no_threshold": "Mindestens „Über“ oder „Unter“ muss gesetzt sein.",
-        "no_media": "Wähle eine Audiodatei.",
-        "task_required": "Wähle die Aufgabe für diese Aktion."
-      },
-      "abort": {
-        "pump_configured": "Diese Pumpe ist bereits für einen anderen Pool eingerichtet."
-      }
-    },
     "alarm_clock": {
       "initiate_flow": {
         "user": "Wecker"
@@ -2450,19 +2207,19 @@
     },
     "consumption_guard": {
       "initiate_flow": {
-        "user": "Verbrauchswächter"
+        "user": "Verbrauchsmonitor"
       },
-      "entry_type": "Verbrauchswächter",
+      "entry_type": "Verbrauchsmonitor",
       "step": {
         "new_consumption_guard": {
-          "title": "Verbrauchswächter",
+          "title": "Verbrauchsmonitor",
           "description": "Meldet, wenn z. B. Wasser oder Strom zu lange am Stück läuft (etwa eine hängende Toilettenspülung). Eine weitere Regel legst du als weiteren Eintrag an.",
           "sections": {
             "general": {
               "name": "Überwachung",
               "description": "Meldet, wenn der Wert des Sensors länger als die eingestellte Zeit am Stück über der Schwelle liegt.",
               "data": {
-                "name": "Name (erscheint als „Verbrauchswächter: Name“)",
+                "name": "Name (erscheint als „Verbrauchsmonitor: Name“)",
                 "consumption_sensor": "Sensor (Durchfluss oder Leistung)",
                 "threshold": "Schwelle",
                 "duration_minutes": "Dauer (Minuten)",
@@ -2495,14 +2252,14 @@
           }
         },
         "cg_settings": {
-          "title": "Verbrauchswächter",
+          "title": "Verbrauchsmonitor",
           "description": "Meldet, wenn z. B. Wasser oder Strom zu lange am Stück läuft (etwa eine hängende Toilettenspülung). Eine weitere Regel legst du als weiteren Eintrag an.",
           "sections": {
             "general": {
               "name": "Überwachung",
               "description": "Meldet, wenn der Wert des Sensors länger als die eingestellte Zeit am Stück über der Schwelle liegt.",
               "data": {
-                "name": "Name (erscheint als „Verbrauchswächter: Name“)",
+                "name": "Name (erscheint als „Verbrauchsmonitor: Name“)",
                 "consumption_sensor": "Sensor (Durchfluss oder Leistung)",
                 "threshold": "Schwelle",
                 "duration_minutes": "Dauer (Minuten)",
@@ -2894,19 +2651,19 @@
     },
     "freshness_guard": {
       "initiate_flow": {
-        "user": "Aktualitätswächter"
+        "user": "Sensormonitor"
       },
-      "entry_type": "Aktualitätswächter",
+      "entry_type": "Sensormonitor",
       "step": {
         "new_freshness_guard": {
-          "title": "Aktualitätswächter",
+          "title": "Sensormonitor",
           "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an.",
           "sections": {
             "general": {
               "name": "Überwachung",
               "description": "Prüft alle zehn Minuten, ob die Sensoren noch melden.",
               "data": {
-                "name": "Name (erscheint als „Aktualitätswächter: Name“)",
+                "name": "Name (erscheint als „Sensormonitor: Name“)",
                 "freshness_sensors": "Sensoren",
                 "max_age": "Höchstalter",
                 "max_age_unit": "Einheit",
@@ -2936,14 +2693,14 @@
           }
         },
         "fg_settings": {
-          "title": "Aktualitätswächter",
+          "title": "Sensormonitor",
           "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an.",
           "sections": {
             "general": {
               "name": "Überwachung",
               "description": "Prüft alle zehn Minuten, ob die Sensoren noch melden.",
               "data": {
-                "name": "Name (erscheint als „Aktualitätswächter: Name“)",
+                "name": "Name (erscheint als „Sensormonitor: Name“)",
                 "freshness_sensors": "Sensoren",
                 "max_age": "Höchstalter",
                 "max_age_unit": "Einheit",
