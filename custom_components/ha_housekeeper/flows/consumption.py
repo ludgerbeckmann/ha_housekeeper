@@ -1,4 +1,4 @@
-"""Dialoge der Funktion Verbrauchswächter: eine Konfigurationsseite."""
+"""Dialoge der Funktion Verbrauchsmonitor: eine Konfigurationsseite."""
 
 from __future__ import annotations
 
@@ -94,7 +94,7 @@ def new_instance_data(flat: dict[str, Any]) -> dict[str, Any]:
 
 
 class ConsumptionGuardOptions:
-    """Konfigurationsseite des Verbrauchswächters (kein Menü, der Name ist ein Feld)."""
+    """Konfigurationsseite des Verbrauchsmonitors (kein Menü, der Name ist ein Feld)."""
 
     async def async_step_cg_settings(
         self, user_input: dict[str, Any] | None = None

@@ -63,24 +63,6 @@
         "install": "Install automatically"
       }
     },
-    "trigger_type": {
-      "options": {
-        "weekly": "Weekday and time",
-        "monthly": "Month (first, last or specific day)",
-        "sun": "Sunrise or sunset (with offset)",
-        "once": "One-time date and time",
-        "interval": "Interval",
-        "state": "Entity state",
-        "threshold": "Sensor threshold"
-      }
-    },
-    "month_mode": {
-      "options": {
-        "first": "First day of the month",
-        "last": "Last day of the month",
-        "day": "Specific day"
-      }
-    },
     "llm_provider": {
       "options": {
         "anthropic": "Anthropic",
@@ -129,20 +111,6 @@
       "options": {
         "eur": "€/kWh",
         "ct": "ct/kWh"
-      }
-    },
-    "sun_event": {
-      "options": {
-        "sunrise": "Sunrise",
-        "sunset": "Sunset"
-      }
-    },
-    "task_action": {
-      "options": {
-        "none": "Nothing, just save the settings",
-        "add": "Add a new task",
-        "edit": "Edit the selected task",
-        "delete": "Delete the selected task"
       }
     },
     "freshness_mode": {
@@ -221,12 +189,6 @@
       },
       "updates_available": {
         "name": "Available updates"
-      },
-      "task_last_run": {
-        "name": "Last task run"
-      },
-      "task_next_run": {
-        "name": "Next task run"
       },
       "alarm_next": {
         "name": "Next alarm"
@@ -390,9 +352,6 @@
       },
       "updater_active": {
         "name": "Updater active"
-      },
-      "task_planner_active": {
-        "name": "Task planner active"
       },
       "alarm_clock_active": {
         "name": "Alarm clock active"
@@ -1513,240 +1472,6 @@
         "pump_configured": "This pump is already configured for another pool."
       }
     },
-    "task_planner": {
-      "initiate_flow": {
-        "user": "Task planner"
-      },
-      "entry_type": "Task planner",
-      "step": {
-        "new_task_planner": {
-          "title": "Task planner",
-          "description": "This instance holds several tasks; you add them afterwards via the gear icon (Reconfigure). Notifications go to the channels selected here.",
-          "sections": {
-            "general": {
-              "name": "General",
-              "description": "Name of the task planner.",
-              "data": {
-                "name": "Name (shown as “Task planner: Name”)"
-              },
-              "data_description": {
-                "name": "Optional. Empty = “Task planner”. Enter only the name of the instance, e.g. “Office”; the function name is prepended automatically."
-              }
-            },
-            "notifications": {
-              "name": "Notifications",
-              "description": "How and with what the task planner reports. Choose the messages per task in the task itself.",
-              "data": {
-                "mobile_enabled": "Enable app push",
-                "mobile_targets": "Push targets (companion app devices)",
-                "tts_enabled": "Enable voice announcement",
-                "tts_entity": "TTS service",
-                "tts_player": "Speaker (media_player)",
-                "persistent_enabled": "Persistent notification in Home Assistant"
-              },
-              "data_description": {
-                "mobile_targets": "Devices with the Home Assistant companion app. Multiple devices possible; sent via the notify.mobile_app_… service of the device."
-              }
-            }
-          }
-        },
-        "tp_settings": {
-          "title": "Task planner",
-          "description": "Tasks:\n{tasks}\n\nChoose below whether to add, edit or delete a task. Notifications go to the channels selected here.",
-          "sections": {
-            "general": {
-              "name": "General",
-              "description": "Name of the task planner.",
-              "data": {
-                "name": "Name (shown as “Task planner: Name”)"
-              },
-              "data_description": {
-                "name": "Optional. Empty = “Task planner”. Enter only the name of the instance, e.g. “Office”; the function name is prepended automatically."
-              }
-            },
-            "tasks": {
-              "name": "Tasks",
-              "description": "What do you want to do with the tasks? The settings are saved either way.",
-              "data": {
-                "task_action": "Action",
-                "task": "Task"
-              },
-              "data_description": {
-                "task": "Needed for “Edit” and “Delete”."
-              }
-            },
-            "notifications": {
-              "name": "Notifications",
-              "description": "How and with what the task planner reports. Choose the messages per task in the task itself.",
-              "data": {
-                "mobile_enabled": "Enable app push",
-                "mobile_targets": "Push targets (companion app devices)",
-                "tts_enabled": "Enable voice announcement",
-                "tts_entity": "TTS service",
-                "tts_player": "Speaker (media_player)",
-                "persistent_enabled": "Persistent notification in Home Assistant"
-              },
-              "data_description": {
-                "mobile_targets": "Devices with the Home Assistant companion app. Multiple devices possible; sent via the notify.mobile_app_… service of the device."
-              }
-            }
-          }
-        },
-        "task_edit": {
-          "title": "Task",
-          "description": "Task “{task}”. The actions run as soon as one of the triggers occurs. Current triggers:\n{triggers}\n\nTo add a trigger, choose its type under “Triggers” and submit: the form for that type opens and you return here afterwards. Submit without a type to save the task.",
-          "sections": {
-            "task": {
-              "name": "Task",
-              "data": {
-                "name": "Name",
-                "enabled": "Task enabled",
-                "notify_start": "Notify on start",
-                "notify_success": "Notify on success",
-                "notify_error": "Notify on error"
-              },
-              "data_description": {
-                "notify_start": "Messages go to the channels selected in the settings."
-              }
-            },
-            "run": {
-              "name": "Actions",
-              "description": "Run as soon as one of the triggers occurs.",
-              "data": {
-                "actions": "Actions"
-              },
-              "data_description": {
-                "actions": "Any Home Assistant actions, e.g. service calls, delays, conditions or a notification. The variables trigger and task are available in the actions."
-              }
-            },
-            "triggers": {
-              "name": "Triggers",
-              "description": "Without a trigger the task only runs via its button.",
-              "data": {
-                "trigger_add": "Add trigger",
-                "trigger_remove": "Remove triggers"
-              },
-              "data_description": {
-                "trigger_add": "Type of the new trigger. Leave empty to only save.",
-                "trigger_remove": "Select the triggers to remove."
-              }
-            }
-          }
-        },
-        "trigger_weekly": {
-          "title": "Trigger: weekday and time",
-          "data": {
-            "time": "Time",
-            "weekdays": "Weekdays"
-          }
-        },
-        "trigger_monthly": {
-          "title": "Trigger: month",
-          "data": {
-            "month_mode": "Day of the month",
-            "month_day": "Specific day",
-            "time": "Time"
-          },
-          "data_description": {
-            "month_day": "Only for \"Specific day\". If the month is shorter, the last day is used."
-          }
-        },
-        "trigger_sun": {
-          "title": "Trigger: sunrise or sunset",
-          "data": {
-            "event": "Event",
-            "offset_minutes": "Offset (minutes)",
-            "weekdays": "Weekdays"
-          },
-          "data_description": {
-            "offset_minutes": "Negative = before, positive = after the event, e.g. -30 for 30 minutes before sunset. Based on the location of your Home Assistant."
-          }
-        },
-        "trigger_once": {
-          "title": "Trigger: one-time",
-          "data": {
-            "at": "Date and time"
-          }
-        },
-        "trigger_interval": {
-          "title": "Trigger: interval",
-          "data": {
-            "minutes": "Every … minutes"
-          },
-          "data_description": {
-            "minutes": "Counted from the start of the task planner (Home Assistant start or reload)."
-          }
-        },
-        "trigger_state": {
-          "title": "Trigger: entity",
-          "data": {
-            "entity_id": "Entity",
-            "to_state": "Target state",
-            "for_minutes": "Minimum duration (minutes, 0 = immediately)"
-          },
-          "data_description": {
-            "to_state": "State text, e.g. on, home, open. Empty = any state change."
-          }
-        },
-        "trigger_threshold": {
-          "title": "Trigger: threshold",
-          "data": {
-            "entity_id": "Sensor",
-            "above": "Above",
-            "below": "Below",
-            "for_minutes": "Minimum duration (minutes, 0 = immediately)"
-          },
-          "data_description": {
-            "above": "Fires when the value rises above this value.",
-            "below": "Fires when the value falls below this value. Both set = range."
-          }
-        },
-        "rename": {
-          "title": "Rename",
-          "description": "The name of the instance. It appears in the list as “Function: Name”, the device is just called “Name”.",
-          "data": {
-            "name": "Name (shown as “Task planner: Name”)"
-          },
-          "data_description": {
-            "name": "Only the name, e.g. “Office”; the title then reads “Task planner: Office”. A leading function name is removed."
-          }
-        }
-      },
-      "error": {
-        "no_method": "At least one notification method with a target must be enabled.",
-        "tts_incomplete": "Voice announcement needs a TTS service and a speaker.",
-        "alert_needs_contact": "The \"door open too long\" warning needs a door contact (or set the warning to 0).",
-        "no_contact": "This trigger needs a door contact in the settings.",
-        "door_closed_needs_lock": "This trigger only makes sense for \"Lock\".",
-        "no_weekday": "Select at least one weekday.",
-        "no_targets": "Select at least one target for app push.",
-        "no_output": "The profile needs at least one media player or app push.",
-        "no_tts": "Announcement needs a TTS service and a text.",
-        "no_ringtone": "Select an audio file for the ringtone.",
-        "no_temperature": "Select a temperature sensor for the heater.",
-        "off_ge_on": "The switch-off threshold must be below the switch-on threshold.",
-        "too_many_windows": "Maximum number of time windows reached.",
-        "start_equals_end": "Start and end must differ.",
-        "min_ge_max": "The lower limit must be below the upper limit.",
-        "profile_in_use": "The profile is still used by commands or status feedback. Delete or change them first.",
-        "last_profile": "The last profile cannot be deleted.",
-        "invalid_address": "Invalid group address.",
-        "dimming_mismatch": "Relative dimming (3.007) and the action \"Dim volume\" belong together.",
-        "mute_set_needs_switch": "\"Mute (value)\" needs the data type switching (1.001).",
-        "no_update_selected": "Select at least one update.",
-        "invalid_window": "The window needs a start and an end, and they must differ.",
-        "no_actions": "Define at least one action.",
-        "invalid_datetime": "Invalid date.",
-        "in_past": "The time is in the past.",
-        "for_needs_state": "A minimum duration needs a target state.",
-        "no_threshold": "Set at least \"Above\" or \"Below\".",
-        "no_media": "Select an audio file.",
-        "task_required": "Choose the task for this action."
-      },
-      "abort": {
-        "pump_configured": "This pump is already configured for another pool."
-      }
-    },
     "alarm_clock": {
       "initiate_flow": {
         "user": "Alarm clock"
@@ -2450,19 +2175,19 @@
     },
     "consumption_guard": {
       "initiate_flow": {
-        "user": "Consumption guard"
+        "user": "Consumption monitor"
       },
-      "entry_type": "Consumption guard",
+      "entry_type": "Consumption monitor",
       "step": {
         "new_consumption_guard": {
-          "title": "Consumption guard",
+          "title": "Consumption monitor",
           "description": "Reports when e.g. water or power runs for too long without a break (such as a stuck toilet flush). Add another rule as a separate entry.",
           "sections": {
             "general": {
               "name": "Monitoring",
               "description": "Reports when the sensor value stays above the threshold for longer than the set time.",
               "data": {
-                "name": "Name (shown as “Consumption guard: Name”)",
+                "name": "Name (shown as “Consumption monitor: Name”)",
                 "consumption_sensor": "Sensor (flow or power)",
                 "threshold": "Threshold",
                 "duration_minutes": "Duration (minutes)",
@@ -2495,14 +2220,14 @@
           }
         },
         "cg_settings": {
-          "title": "Consumption guard",
+          "title": "Consumption monitor",
           "description": "Reports when e.g. water or power runs for too long without a break (such as a stuck toilet flush). Add another rule as a separate entry.",
           "sections": {
             "general": {
               "name": "Monitoring",
               "description": "Reports when the sensor value stays above the threshold for longer than the set time.",
               "data": {
-                "name": "Name (shown as “Consumption guard: Name”)",
+                "name": "Name (shown as “Consumption monitor: Name”)",
                 "consumption_sensor": "Sensor (flow or power)",
                 "threshold": "Threshold",
                 "duration_minutes": "Duration (minutes)",
@@ -2894,19 +2619,19 @@
     },
     "freshness_guard": {
       "initiate_flow": {
-        "user": "Freshness guard"
+        "user": "Sensor monitor"
       },
-      "entry_type": "Freshness guard",
+      "entry_type": "Sensor monitor",
       "step": {
         "new_freshness_guard": {
-          "title": "Freshness guard",
+          "title": "Sensor monitor",
           "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry.",
           "sections": {
             "general": {
               "name": "Monitoring",
               "description": "Checks every ten minutes whether the sensors are still reporting.",
               "data": {
-                "name": "Name (shown as “Freshness guard: Name”)",
+                "name": "Name (shown as “Sensor monitor: Name”)",
                 "freshness_sensors": "Sensors",
                 "max_age": "Maximum age",
                 "max_age_unit": "Unit",
@@ -2936,14 +2661,14 @@
           }
         },
         "fg_settings": {
-          "title": "Freshness guard",
+          "title": "Sensor monitor",
           "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry.",
           "sections": {
             "general": {
               "name": "Monitoring",
               "description": "Checks every ten minutes whether the sensors are still reporting.",
               "data": {
-                "name": "Name (shown as “Freshness guard: Name”)",
+                "name": "Name (shown as “Sensor monitor: Name”)",
                 "freshness_sensors": "Sensors",
                 "max_age": "Maximum age",
                 "max_age_unit": "Unit",

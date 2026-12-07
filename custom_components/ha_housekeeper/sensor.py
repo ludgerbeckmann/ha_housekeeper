@@ -32,7 +32,6 @@ from .pool_pump import PoolPumpController
 from .integration_monitor import IntegrationMonitorController
 from .ir_remote import IrRemoteController
 from .llm_usage import LlmUsageController
-from .task_planner import TaskPlannerController
 from .updater import UpdaterController
 
 
@@ -67,10 +66,6 @@ def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
         )
     elif isinstance(controller, AlarmClockController):
         async_add_entities([AlarmNextSensor(controller), AlarmLastSensor(controller)])
-    elif isinstance(controller, TaskPlannerController):
-        async_add_entities(
-            [TaskLastRunSensor(controller), TaskNextRunSensor(controller)]
-        )
     elif isinstance(controller, IntegrationMonitorController):
         async_add_entities(
             [MonitorFaultySensor(controller), MonitorDisabledSensor(controller)]
@@ -291,41 +286,6 @@ class UpdatesAvailableSensor(FunctionEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"updates": self._controller.available_updates()}
 
-
-class TaskLastRunSensor(FunctionEntity, SensorEntity):
-    """Zeitpunkt der zuletzt ausgeführten Aufgabe, mit Ergebnis als Attribute."""
-
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_icon = "mdi:clipboard-check-outline"
-
-    def __init__(self, controller) -> None:
-        super().__init__(controller, "task_last_run")
-
-    @property
-    def native_value(self) -> datetime | None:
-        last = self._controller.last_run
-        return dt_util.parse_datetime(last["time"]) if last else None
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        last = self._controller.last_run or {}
-        attrs = {k: last.get(k) for k in ("task", "trigger", "status", "error")}
-        attrs["running"] = self._controller.running
-        return attrs
-
-
-class TaskNextRunSensor(FunctionEntity, SensorEntity):
-    """Nächster Zeitpunkt einer zeitgesteuerten Aufgabe."""
-
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_icon = "mdi:calendar-clock"
-
-    def __init__(self, controller) -> None:
-        super().__init__(controller, "task_next_run")
-
-    @property
-    def native_value(self) -> datetime | None:
-        return self._controller.next_run
 
 
 class AlarmNextSensor(FunctionEntity, SensorEntity):

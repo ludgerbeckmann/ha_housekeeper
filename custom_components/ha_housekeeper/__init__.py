@@ -34,7 +34,6 @@ from .const import (
     FUNCTION_MAILBOX,
     FUNCTION_MONITOR,
     FUNCTION_POOL,
-    FUNCTION_TASK_PLANNER,
     FUNCTION_UPDATER,
     FUNCTION_PLATFORMS,
     instance_name,
@@ -55,7 +54,6 @@ from .llm_usage import LlmUsageController
 from .mailbox import MailboxController
 from .pool_pump import PoolPumpController
 from .subentry import SubentryEntry, any_busy, hub_controllers
-from .task_planner import TaskPlannerController
 from .updater import UpdaterController
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,7 +67,6 @@ CONTROLLERS = {
     FUNCTION_DOORBELL: DoorbellController,
     FUNCTION_POOL: PoolPumpController,
     FUNCTION_UPDATER: UpdaterController,
-    FUNCTION_TASK_PLANNER: TaskPlannerController,
     FUNCTION_ALARM: AlarmClockController,
     FUNCTION_MONITOR: IntegrationMonitorController,
     FUNCTION_LLM: LlmUsageController,

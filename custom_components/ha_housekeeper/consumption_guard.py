@@ -1,4 +1,4 @@
-"""Logik der Funktion "Verbrauchswächter": meldet, wenn ein Verbrauch zu lange am Stück anliegt."""
+"""Logik der Funktion "Verbrauchsmonitor": meldet, wenn ein Verbrauch zu lange am Stück anliegt."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def in_window(start: str | None, end: str | None, now: dtime) -> bool:
 class ConsumptionGuardController:
     """Überwacht einen Durchfluss- oder Leistungssensor."""
 
-    model = "Verbrauchswächter"
+    model = "Verbrauchsmonitor"
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass

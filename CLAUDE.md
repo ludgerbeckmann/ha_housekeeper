@@ -6,7 +6,7 @@ Einträge verloren): **ein einziger Hub** „Funktionen“ (Config-Entry, `data`
 Manifest `single_config_entry`, `integration_type: service`), alle Instanzen sind **Untereinträge**
 (Config-Subentries, Typ = Funktionstyp, eigenes Gerät). Aktuell: `mailbox` („Benachrichtigung Briefkasten“) und
 `door_guard` („Türwächter“), `doorbell` („Türklingel“), `pool_pump` („Poolsteuerung“,
-portiert aus `ludgerbeckmann/ha_pool_manager`) `updater` („Home Assistant Updater“) `task_planner` („Aufgabenplaner“) `alarm_clock` („Wecker“) `integration_monitor` („Integrationsmonitor“), `llm_usage` („LLM-Verbrauch“) `ir_remote` („IR-Fernbedienung“) `consumption_guard` („Verbrauchswächter“) `freshness_guard` („Aktualitätswächter“) `energy_monitor` („Energiemonitor“) und `energy_cost` („Stromkosten“).
+portiert aus `ludgerbeckmann/ha_pool_manager`) `updater` („Home Assistant Updater“) `alarm_clock` („Wecker“) `integration_monitor` („Integrationsmonitor“), `llm_usage` („LLM-Verbrauch“) `ir_remote` („IR-Fernbedienung“) `consumption_guard` („Verbrauchsmonitor“, früher Verbrauchswächter) `freshness_guard` („Sensormonitor“, früher Aktualitätswächter) `energy_monitor` („Energiemonitor“) und `energy_cost` („Stromkosten“).
 Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
 
 ## Feste Arbeitsanweisungen
@@ -32,13 +32,13 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   (`hub_controllers(hass, hub, Platform.X)`). Änderungen an einem Untereintrag laden den **Hub** neu (`_async_reload`,
   verschoben, solange **irgendein** Controller des Hubs `busy` ist; das Flag `reload_requested` steht dann an allen
   Controllern). **Titel** der Untereinträge: „Funktion: Name“ (`instance_title()`, `instance_name()` in `const.py`; ist
-  der Name gleich dem Funktionsnamen, entfällt der Präfix); `_normalize_titles()` korrigiert beim Laden. Das Namensfeld beim Anlegen ist **leer und optional** (leer = Funktionsname); `clean_instance_name()` entfernt einen vorangestellten Funktionsnamen (nur mit Trenner danach) beim Anlegen und Umbenennen, `_normalize_titles()` bereinigt bestehende Titel bewusst nicht. Ältere Einträge
+  der Name gleich dem Funktionsnamen, entfällt der Präfix); `_normalize_titles()` korrigiert beim Laden. Das Namensfeld beim Anlegen ist **leer und optional** (leer = Funktionsname); `clean_instance_name()` entfernt einen vorangestellten Funktionsnamen (nur mit Trenner danach) beim Anlegen und Umbenennen, `_normalize_titles()` bereinigt bestehende Titel bewusst nicht; umbenannte Funktionen stehen in `FORMER_TITLES` (`const.py`), `instance_name()` erkennt deren alten Präfix („Verbrauchswächter: Wasser“ wird zu „Verbrauchsmonitor: Wasser“, ein Titel nur aus dem alten Namen zu leer = Funktionsname). Ältere Einträge
   (ohne `hub`-Marker oder mit `function_type`) laden nicht, es gibt den Reparaturhinweis `legacy_entry`. `unload` stoppt
   alle Controller mit `entry.hub_entry_id`.
 - **Einstellungsdialoge** liegen im Paket `flows/`: `common.py` (Hilfen wie `_notify_fields`,
   `_sections_schema`, `_mobile_selector`, Basisklasse `OptionsBase` mit `_menu`/`_save`) und
   je Funktion ein Modul (`mailbox.py`, `door_guard.py`, `doorbell.py`, `pool.py`,
-  `updater.py`, `planner.py`, `alarm.py`, `monitor.py`, `llm.py`, `ir.py`, `consumption.py`, `freshness.py`, `energy.py`, `cost.py`) mit Formularen, Prüfungen und einer Options-Klasse
+  `updater.py`, `alarm.py`, `monitor.py`, `llm.py`, `ir.py`, `consumption.py`, `freshness.py`, `energy.py`, `cost.py`) mit Formularen, Prüfungen und einer Options-Klasse
   (`MailboxOptions` usw.) mit den Dialogschritten. `config_flow.py`: `HousekeeperConfigFlow` legt nur den Hub an
   (ohne Formular, `unique_id` `hub`); `HousekeeperSubentryFlow` gehört zu **allen** Funktionstypen
   (`async_get_supported_subentry_types`): Schritt `user` = Instanz hinzufügen (`NewInstanceSteps`, Anlege-Formulare
@@ -121,7 +121,7 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   `heater_auto` (Store, Schalter `heater_auto`) ist die Automatik; beim Einschalten wird neu bewertet.
   Der Heizungsdialog darf nur die Heizungsfelder leeren (nicht `_with_cleared`, das würde Trockenlauf-
   und Push-Felder löschen). Entitäten `heater_auto`/`heater_should_run` per `remove_unconfigured()`.
-- **Entfernte Funktionen** (`REMOVED_FUNCTIONS` in `const.py`, derzeit `knx_sonos`: ausgelagert in eine eigene Integration): Untereinträge dieses
+- **Entfernte Funktionen** (`REMOVED_FUNCTIONS` in `const.py`, derzeit `knx_sonos` (ausgelagert in eine eigene Integration) und `task_planner` (Aufgabenplaner, durch Home-Assistant-Automatisierungen ersetzt)): Untereinträge dieses
   Typs löscht `__init__._async_remove_obsolete()` beim Hub-Start (`async_remove_subentry` samt Gerät und Entitäten, dazu der `Store`), damit ein
   fehlender Controller den Hub nicht blockiert.
 - `updater.py`: Die Einstellungen sind **feste Felder auf einer Seite** (`upd_settings`, kein Menü, Name als Feld, Speichern =
@@ -161,9 +161,9 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   Zeitpläne. Kein Nachholen beim Start.
 - Formular-Abschnitte (`section` aus `homeassistant.data_entry_flow`, standardmäßig
   `collapsed: False`): Die Grunddialoge von Briefkasten, Türwächter, Türklingel,
-  Home Assistant Updater, Aufgabenplaner und der Trockenlauf-Dialog der Poolsteuerung haben die
+  Home Assistant Updater und der Trockenlauf-Dialog der Poolsteuerung haben die
   Abschnitte `general` und `notifications` (Helfer `_sections_schema()`; ein Abschnitt ohne
-  Felder entfällt, z. B. „Allgemein“ des Aufgabenplaners in den Einstellungen). Das Formular
+  Felder entfällt, z. B. Abschnitte ohne Felder in den Einstellungen). Das Formular
   liefert **verschachtelte** Daten, gespeichert wird aber flach (`_flatten_sections()` am
   Anfang jedes Handlers), damit bestehende Einträge und die Controller unverändert bleiben.
   Übersetzungen stehen je Abschnitt unter `...step.<schritt>.sections.<abschnitt>` (`name`,
@@ -184,8 +184,6 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   dem Gerät zu (nicht zuordenbare bleiben stehen). Notify-**Entitäten** kommen nicht infrage,
   weil sie keine Aktionen und keine kritische Meldung können. Alle Sende-Wege laufen über
   `Notifier._targets()`.
-- **Aufgabenplaner-Dialog** (`flows/planner.py`, kein Menü): Das Zahnrad öffnet `tp_settings` (Abschnitte `general` (Name als Feld), `tasks` (`task_action` `none`/`add`/`edit`/`delete` + `task`, Fehler `task_required`; ohne Aufgaben nur `none`/`add`) und `notifications`; die Einstellungen werden bei jedem Absenden gespeichert, `delete` entfernt die Aufgabe dabei, `add`/`edit` führen weiter). `task_edit` ist **eine Seite je Aufgabe** (Abschnitte `task` (Name, aktiv, Meldungen), `run` (`actions`), `triggers` (`trigger_add` = Art, `trigger_remove` = Mehrfachauswahl der Indizes)); beim Absenden werden zuerst die Auslöser entfernt, dann öffnet bei gewählter Art `async_step_trigger_<art>` (danach zurück zu `task_edit`), sonst speichert `_save_task()` und der Dialog endet mit `reconfigure_successful`. Der Entwurf (`self._draft`) geht verloren, wenn der Dialog vor dem Speichern geschlossen wird. Die Daten (`tasks`, `triggers`) sind unverändert. Tests: `_page()`/`_task_page()` in `tests/test_task_planner.py`.
-- `task_planner.py`: Auslöser einer Aufgabe (`TR_TYPE`): `weekly`, `monthly`, `sun`, `once`, `interval`, `state`, `threshold`. **Sonnenstand** (`TRIG_SUN`): `event` (`sunrise`/`sunset`), `offset_minutes` (−720…720, negativ = davor), `weekdays`; registriert über `async_track_sunrise`/`async_track_sunset` mit Versatz (die Wochentagsprüfung läuft im Callback über das lokale Datum, `day_matches()`); `trigger_next(…, hass=)`/`next_run(…, hass=)` brauchen `hass` (`get_astral_event_next`, sucht bis zu 16 Ereignisse weit nach einem passenden Wochentag), ohne `hass` kein Sonnenzeitpunkt. Tests mit `freezer` und Zeitzone `US/Pacific` (`SUN_FREEZE`).
 - `alarm_clock.py`: Wecker in `options["alarms"]` (Schlüssel `A_*`), Push-Einstellungen im
   Eintrag (`mobile_*`, `critical`, `message`). Beim Wecken werden die **ursprünglichen
   Lautstärken** der Player gemerkt (`_restore`, auch im `Store`), Lautstärke gesetzt,
@@ -285,8 +283,8 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   `self._learn`, Teilerfolge werden gespeichert), Senden geht gleichzeitig an alle Sender, die den Befehl kennen;
   ausgeschaltet/nicht verfügbar = Fehler je Sender (`outcome()` ok/partial/failed, Meldung `error`, bei Erfolg
   geräumt). „Vorhandene Befehle übernehmen“ liest die interne Broadlink-Datei (`async_stored_codes`), Handeingabe
-  (`custom_value`) bleibt als Rückfall. Je aktivem Befehl ein Button (`<id>_ir_<befehl-id>`, veraltete werden wie beim
-  Aufgabenplaner entfernt), optional Schalter `ir_power` (Befehle `ir_on_command`/`ir_off_command`, `assumed_state`,
+  (`custom_value`) bleibt als Rückfall. Je aktivem Befehl ein Button (`<id>_ir_<befehl-id>`, veraltete werden anhand des Präfixes
+  entfernt), optional Schalter `ir_power` (Befehle `ir_on_command`/`ir_off_command`, `assumed_state`,
   Zustand im `Store`, per `remove_unconfigured()` entfernt), Sensor `ir_last_sent`; Entity-Aktion `send_ir_command`
   (Button-Plattform, optional `num_repeats`). Löschen eines vom Schalter genutzten Befehls ist blockiert.
   **Zuordnung statt Kopieren:** `IC_REMOTES` = zugeordnete Sender, `IC_LEARNED` = Sender, bei denen der Code unter seinem Namen liegt
@@ -361,7 +359,7 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   mit Entitätsfeldern = Eintrag in `collect_references()`. Platzhalter `{entry}`, `{function}`,
   `{entity}` sind echte ASCII-Platzhalter.
 - **Einzelschalter „aktiv“** (`enabled`, Standard an) bei Updater-Zeitplänen (`U_ENABLED`),
-  Türklingel-Profilen (`P_ENABLED`) und Türwächter-Regeln (`R_ENABLED`), wie bei Weckern und Aufgaben: Der Controller ignoriert ausgeschaltete
+  Türklingel-Profilen (`P_ENABLED`) und Türwächter-Regeln (`R_ENABLED`), wie bei Weckern: Der Controller ignoriert ausgeschaltete
   Elemente (`UpdaterController.schedules` = nur aktive, `all_schedules` = alle; `DoorGuardController._rules()` nur aktive; `assign_players()`
   überspringt ausgeschaltete Profile). Die
   Dialoge (`flows/`) arbeiten dagegen mit **allen** Elementen. Beim Briefkasten gibt es den
@@ -371,8 +369,8 @@ Arbeitsweise angelehnt an `ludgerbeckmann/ha_smart_ventilation`.
   Wert gilt als geleert); Änderungen laden den Hub neu, **aber nicht mitten in einem Lauf**: `__init__._async_reload` merkt das
   Neuladen vor (`reload_requested`), wenn ein Controller des Hubs `busy` ist; das Mixin `ReloadWhenIdle`
   (`reload.py`) führt es in `async_idle()` aus, sobald etwas endet. `busy` gilt für Wecker
-  (klingelnd/schlummernd), Updater (Lauf oder offener `pending`-Bericht), Aufgabenplaner
-  (laufende Aufgabe) und Poolsteuerung (manueller Lauf). Ein neuer Controller mit Zuständen,
+  (klingelnd/schlummernd), Updater (Lauf oder offener `pending`-Bericht)
+  und Poolsteuerung (manueller Lauf). Ein neuer Controller mit Zuständen,
   die ein Neuladen nicht überstehen, erbt das Mixin, überschreibt `busy` und ruft `async_idle()`.
 - iOS/Android-Aktion „Briefkasten geleert“: `data.actions` in der
   notify-Nachricht, Auswertung über das Event `mobile_app_notification_action`

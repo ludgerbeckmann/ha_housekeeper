@@ -14,9 +14,8 @@ FUNCTION_MAILBOX = "mailbox"
 FUNCTION_DOOR_GUARD = "door_guard"
 FUNCTION_DOORBELL = "doorbell"
 FUNCTION_POOL = "pool_pump"
-REMOVED_FUNCTIONS = ("knx_sonos",)   # entfernte Funktionen: vorhandene Untereinträge werden beim Start gelöscht
+REMOVED_FUNCTIONS = ("knx_sonos", "task_planner")   # entfernte Funktionen: vorhandene Untereinträge werden beim Start gelöscht
 FUNCTION_UPDATER = "updater"
-FUNCTION_TASK_PLANNER = "task_planner"
 FUNCTION_ALARM = "alarm_clock"
 FUNCTION_MONITOR = "integration_monitor"
 FUNCTION_LLM = "llm_usage"
@@ -35,15 +34,20 @@ FUNCTION_TITLES: dict[str, tuple[str, str]] = {
     FUNCTION_DOORBELL: ("Türklingel", "Doorbell"),
     FUNCTION_POOL: ("Poolsteuerung", "Pool control"),
     FUNCTION_UPDATER: ("Home Assistant Updater", "Home Assistant Updater"),
-    FUNCTION_TASK_PLANNER: ("Aufgabenplaner", "Task planner"),
     FUNCTION_ALARM: ("Wecker", "Alarm clock"),
     FUNCTION_MONITOR: ("Integrationsmonitor", "Integration monitor"),
     FUNCTION_LLM: ("LLM-Verbrauch", "LLM usage"),
     FUNCTION_IR: ("IR-Fernbedienung", "IR remote"),
-    FUNCTION_CONSUMPTION: ("Verbrauchswächter", "Consumption guard"),
-    FUNCTION_FRESHNESS: ("Aktualitätswächter", "Freshness guard"),
+    FUNCTION_CONSUMPTION: ("Verbrauchsmonitor", "Consumption monitor"),
+    FUNCTION_FRESHNESS: ("Sensormonitor", "Sensor monitor"),
     FUNCTION_ENERGY: ("Energiemonitor", "Energy monitor"),
     FUNCTION_COST: ("Stromkosten", "Energy cost"),
+}
+
+# frühere Anzeigenamen (umbenannte Funktionen): Titel mit diesem Präfix werden beim Laden auf den neuen Namen gebracht
+FORMER_TITLES: dict[str, tuple[str, ...]] = {
+    FUNCTION_CONSUMPTION: ("Verbrauchswächter", "Consumption guard"),
+    FUNCTION_FRESHNESS: ("Aktualitätswächter", "Freshness guard"),
 }
 
 HUB_TITLE = ("Funktionen", "Functions")
@@ -84,10 +88,12 @@ def clean_instance_name(function_type: str, name: str | None) -> str:
 
 def instance_name(title: str) -> str:
     """Name der Instanz (Gerätename): der Titel ohne den Präfix „Funktion: “."""
-    for names in FUNCTION_TITLES.values():
+    for names in (*FUNCTION_TITLES.values(), *FORMER_TITLES.values()):
         for prefix in names:
             if title.startswith(f"{prefix}: "):
                 return title[len(prefix) + 2 :]
+            if title == prefix and names in FORMER_TITLES.values():
+                return ""  # Titel war nur der frühere Funktionsname
     return title
 
 
@@ -107,7 +113,6 @@ FUNCTION_PLATFORMS: dict[str, list[Platform]] = {
     FUNCTION_DOOR_GUARD: [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.SWITCH],
     FUNCTION_DOORBELL: [Platform.SENSOR, Platform.SWITCH, Platform.BUTTON],
     FUNCTION_UPDATER: [Platform.SENSOR, Platform.SWITCH, Platform.BUTTON],
-    FUNCTION_TASK_PLANNER: [Platform.SENSOR, Platform.SWITCH, Platform.BUTTON],
     FUNCTION_ALARM: [
         Platform.BINARY_SENSOR,
         Platform.SENSOR,
@@ -376,60 +381,6 @@ UPDATE_MODE_NOTIFY = "notify"
 UPDATE_MODE_INSTALL = "install"
 UPDATE_MODES = [UPDATE_MODE_NOTIFY, UPDATE_MODE_INSTALL]
 
-# --- Aufgabenplaner ---
-CONF_TASKS = "tasks"
-
-# Aufgabe: Schlüssel
-TASK_ID = "id"
-TASK_NAME = "name"
-TASK_ENABLED = "enabled"
-TASK_TRIGGERS = "triggers"
-TASK_ACTIONS = "actions"
-TASK_NOTIFY_START = "notify_start"
-TASK_NOTIFY_SUCCESS = "notify_success"
-TASK_NOTIFY_ERROR = "notify_error"
-
-# Auslöser einer Aufgabe: Schlüssel
-TR_TYPE = "type"
-TR_TIME = "time"
-TR_WEEKDAYS = "weekdays"
-TR_MONTH_MODE = "month_mode"
-TR_MONTH_DAY = "month_day"
-TR_AT = "at"
-TR_MINUTES = "minutes"
-TR_ENTITY = "entity_id"
-TR_TO_STATE = "to_state"
-TR_FOR = "for_minutes"
-TR_ABOVE = "above"
-TR_BELOW = "below"
-TR_EVENT = "event"
-TR_OFFSET = "offset_minutes"
-
-TRIG_WEEKLY = "weekly"
-TRIG_MONTHLY = "monthly"
-TRIG_ONCE = "once"
-TRIG_INTERVAL = "interval"
-TRIG_STATE = "state"
-TRIG_THRESHOLD = "threshold"
-TRIG_SUN = "sun"
-SUN_RISE = "sunrise"
-SUN_SET = "sunset"
-SUN_EVENTS = [SUN_RISE, SUN_SET]
-TRIGGER_TYPES = [
-    TRIG_WEEKLY,
-    TRIG_MONTHLY,
-    TRIG_SUN,
-    TRIG_ONCE,
-    TRIG_INTERVAL,
-    TRIG_STATE,
-    TRIG_THRESHOLD,
-]
-
-MONTH_FIRST = "first"
-MONTH_LAST = "last"
-MONTH_DAY = "day"
-MONTH_MODES = [MONTH_FIRST, MONTH_LAST, MONTH_DAY]
-
 # --- Wecker ---
 CONF_ALARMS = "alarms"
 CONF_CRITICAL = "critical"
@@ -578,7 +529,7 @@ DEFAULT_EM_NAME_B = "Neubau"
 DEFAULT_EM_BASE_SHARE = 50
 EM_PV_PRICES = ["0", "8.17", "16.26", "24.43"]  # Vorschläge für den Preis je PV-kWh (ct/kWh)
 
-# --- Verbrauchswächter ---
+# --- Verbrauchsmonitor ---
 CONF_CG_SENSOR = "consumption_sensor"      # Sensor mit Durchfluss oder Leistung
 CONF_CG_THRESHOLD = "threshold"            # „läuft“ = Wert größer als die Schwelle
 CONF_CG_MINUTES = "duration_minutes"       # so lange am Stück, bis gemeldet wird
@@ -587,7 +538,7 @@ CONF_CG_FROM = "window_from"               # optionales Zeitfenster
 CONF_CG_TO = "window_to"
 DEFAULT_CG_MINUTES = 15
 
-# --- Aktualitätswächter ---
+# --- Sensormonitor ---
 CONF_FG_SENSORS = "freshness_sensors"      # überwachte Sensoren
 CONF_FG_AGE = "max_age"                    # Höchstalter (Zahl)
 CONF_FG_UNIT = "max_age_unit"              # Einheit des Höchstalters

@@ -132,20 +132,6 @@ async def test_updater_pending_report_blocks_reload(hass: HomeAssistant) -> None
     assert hass.data[DOMAIN][entry.entry_id] is ctrl
 
 
-async def test_running_task_blocks_reload(hass: HomeAssistant) -> None:
-    entry, ctrl = await _entry(hass, {
-        "function_type": "task_planner", "name": "Planer", "tasks": [], "mobile_enabled": False,
-        "persistent_enabled": True})
-    ctrl._running.add("t1")                                                    # noqa: SLF001
-    assert ctrl.busy
-    await _save(hass, entry, message="x")
-    assert hass.data[DOMAIN][entry.entry_id] is ctrl
-    ctrl._running.discard("t1")                                                # noqa: SLF001
-    ctrl.async_idle()
-    await hass.async_block_till_done()
-    assert hass.data[DOMAIN][entry.entry_id] is not ctrl
-
-
 async def test_manual_pool_run_blocks_reload_until_it_ends(hass: HomeAssistant, freezer) -> None:
     freezer.move_to("2026-09-28 12:00:00+00:00")
     await hass.config.async_set_time_zone("UTC")

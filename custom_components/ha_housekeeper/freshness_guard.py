@@ -1,4 +1,4 @@
-"""Logik der Funktion "Aktualitätswächter": meldet Sensoren, die zu lange nichts mehr gesendet haben."""
+"""Logik der Funktion "Sensormonitor": meldet Sensoren, die zu lange nichts mehr gesendet haben."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def last_seen(state: Any, mode: str) -> datetime | None:
 class FreshnessGuardController:
     """Überwacht, ob Sensoren noch Werte senden."""
 
-    model = "Aktualitätswächter"
+    model = "Sensormonitor"
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass

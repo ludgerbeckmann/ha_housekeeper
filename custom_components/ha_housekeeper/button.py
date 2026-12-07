@@ -20,7 +20,7 @@ from homeassistant.util import slugify
 from .alarm_clock import AlarmClockController
 from .consumption_guard import ConsumptionGuardController
 from .freshness_guard import FreshnessGuardController
-from .const import CONF_IR_REPEATS, IC_ID, IC_NAME, SERVICE_SEND_IR, TASK_ID, TASK_NAME
+from .const import CONF_IR_REPEATS, IC_ID, IC_NAME, SERVICE_SEND_IR
 from .doorbell import DoorbellController
 from .integration_monitor import IntegrationMonitorController
 from .ir_remote import IrRemoteController
@@ -28,7 +28,6 @@ from .llm_usage import LlmUsageController
 from .subentry import hub_controllers
 from .entity import FunctionEntity, remove_unconfigured
 from .pool_pump import PoolPumpController
-from .task_planner import TaskPlannerController
 from .updater import UpdaterController
 
 
@@ -96,17 +95,6 @@ def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
         )
     elif isinstance(controller, AlarmClockController):
         async_add_entities([AlarmStopButton(controller), AlarmSnoozeButton(controller)])
-    elif isinstance(controller, TaskPlannerController):
-        tasks = controller.tasks
-        entry = controller.entry
-        prefix = f"{entry.entry_id}_task_"
-        keep = {f"{prefix}{task[TASK_ID]}" for task in tasks}
-        registry = er.async_get(hass)
-        for entity in er.async_entries_for_config_entry(registry, entry.hub_entry_id):
-            if entity.domain == "button" and entity.unique_id.startswith(prefix):
-                if entity.unique_id not in keep:
-                    registry.async_remove(entity.entity_id)
-        async_add_entities([TaskRunButton(controller, task) for task in tasks])
     elif isinstance(controller, PoolPumpController):
         if controller.dry_run_configured:
             async_add_entities([DryRunAcknowledgeButton(controller)])
@@ -166,21 +154,6 @@ class UpdaterCheckNowButton(FunctionEntity, ButtonEntity):
     async def async_press(self) -> None:
         await self._controller.async_check_now()
 
-
-class TaskRunButton(FunctionEntity, ButtonEntity):
-    """Führt eine Aufgabe sofort aus (unabhängig von Auslösern und Pause)."""
-
-    _attr_icon = "mdi:play-circle-outline"
-
-    def __init__(self, controller, task: dict) -> None:
-        super().__init__(controller, "task_run")
-        self._task_id = task[TASK_ID]
-        self._attr_translation_key = None
-        self._attr_name = task[TASK_NAME]
-        self._attr_unique_id = f"{controller.entry.entry_id}_task_{self._task_id}"
-
-    async def async_press(self) -> None:
-        await self._controller.async_run_task_id(self._task_id)
 
 
 class AlarmStopButton(FunctionEntity, ButtonEntity):
