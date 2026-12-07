@@ -63,24 +63,6 @@
         "install": "Automatisch installieren"
       }
     },
-    "trigger_type": {
-      "options": {
-        "weekly": "Wochentag und Uhrzeit",
-        "monthly": "Monat (erster, letzter oder bestimmter Tag)",
-        "sun": "Sonnenaufgang oder -untergang (mit Versatz)",
-        "once": "Einmaliger Zeitpunkt",
-        "interval": "Intervall",
-        "state": "Zustand einer Entität",
-        "threshold": "Grenzwert eines Sensors"
-      }
-    },
-    "month_mode": {
-      "options": {
-        "first": "Erster Tag des Monats",
-        "last": "Letzter Tag des Monats",
-        "day": "Bestimmter Tag"
-      }
-    },
     "llm_provider": {
       "options": {
         "anthropic": "Anthropic",
@@ -129,20 +111,6 @@
       "options": {
         "eur": "€/kWh",
         "ct": "ct/kWh"
-      }
-    },
-    "sun_event": {
-      "options": {
-        "sunrise": "Sonnenaufgang",
-        "sunset": "Sonnenuntergang"
-      }
-    },
-    "task_action": {
-      "options": {
-        "none": "Nichts, nur die Einstellungen speichern",
-        "add": "Neue Aufgabe anlegen",
-        "edit": "Ausgewählte Aufgabe bearbeiten",
-        "delete": "Ausgewählte Aufgabe löschen"
       }
     },
     "freshness_mode": {

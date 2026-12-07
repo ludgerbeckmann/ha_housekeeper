@@ -63,24 +63,6 @@
         "install": "Install automatically"
       }
     },
-    "trigger_type": {
-      "options": {
-        "weekly": "Weekday and time",
-        "monthly": "Month (first, last or specific day)",
-        "sun": "Sunrise or sunset (with offset)",
-        "once": "One-time date and time",
-        "interval": "Interval",
-        "state": "Entity state",
-        "threshold": "Sensor threshold"
-      }
-    },
-    "month_mode": {
-      "options": {
-        "first": "First day of the month",
-        "last": "Last day of the month",
-        "day": "Specific day"
-      }
-    },
     "llm_provider": {
       "options": {
         "anthropic": "Anthropic",
@@ -129,20 +111,6 @@
       "options": {
         "eur": "€/kWh",
         "ct": "ct/kWh"
-      }
-    },
-    "sun_event": {
-      "options": {
-        "sunrise": "Sunrise",
-        "sunset": "Sunset"
-      }
-    },
-    "task_action": {
-      "options": {
-        "none": "Nothing, just save the settings",
-        "add": "Add a new task",
-        "edit": "Edit the selected task",
-        "delete": "Delete the selected task"
       }
     },
     "freshness_mode": {
