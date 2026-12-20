@@ -89,6 +89,8 @@ PRESENT_STATES = (STATE_ON, "home")
 SUMMARY_KIND = "summary"
 REVIEW_ISSUE = "monitor_review"
 REVIEW_URL = "/config/repairs"
+LOG_MAX = 200  # Einträge im Protokoll
+LOG_ATTR_MAX = 30  # Einträge, die der Sensor zeigt
 
 _TEXT = {
     "de": {
@@ -99,6 +101,7 @@ _TEXT = {
         "choice_report": "Weiter melden",
         "choice_known": "Normal, nicht mehr melden",
         "choice_until": "Normal, bis sie wieder funktioniert",
+        "choice_domain": "Normal für alle Einträge von {integration}",
         "known": "+ {count} als normal markiert",
         "review": "{count} Störungen warten auf deine Einschätzung (Einstellungen → Reparaturen).",
         MON_ACTION_RELOAD: "neu geladen",
@@ -114,6 +117,7 @@ _TEXT = {
         "choice_report": "Keep reporting",
         "choice_known": "Normal, do not report any more",
         "choice_until": "Normal until it works again",
+        "choice_domain": "Normal for all entries of {integration}",
         "known": "+ {count} marked as normal",
         "review": "{count} faults are waiting for your review (Settings → Repairs).",
         MON_ACTION_RELOAD: "reloaded",
@@ -223,6 +227,10 @@ class IntegrationMonitorController:
         self.disabled: dict[str, str] = {}
         # als normal markierte Störungen: Integration -> {"kind", "until_recovery"}
         self.known: dict[str, dict[str, Any]] = {}
+        # ganze Integrationen (Domain) als normal markiert: gilt für alle Einträge, jede Art, ohne Ablauf
+        self.known_domains: list[str] = []
+        # Protokoll der Entscheidungen: {"time", "event", "name", "kind", "detail"}
+        self.log: list[dict[str, Any]] = []
         self._since: dict[str, tuple[str, datetime]] = {}
         self._get = entry_opt(entry)
         self._store = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
@@ -294,9 +302,28 @@ class IntegrationMonitorController:
         return [self._title(i) for i in self.disabled]
 
     def is_known(self, eid: str, fault: dict[str, Any]) -> bool:
-        """Hat der Nutzer diese Störung (Integration und Art) als normal markiert?"""
-        known = self.known.get(eid)
-        return bool(known) and known.get("kind") == fault.get("kind")
+        """Hat der Nutzer diesen Eintrag oder seine ganze Integration als normal markiert?
+
+        Die Art der Störung spielt keine Rolle: eine Markierung gilt, bis der Eintrag gelöscht wird
+        (bei „bis sie wieder funktioniert“: bis er wieder läuft), eine Domain-Markierung dauerhaft."""
+        if eid in self.known:
+            return True
+        entry = self.hass.config_entries.async_get_entry(eid)
+        return entry is not None and entry.domain in self.known_domains
+
+    @property
+    def known_domain_names(self) -> list[str]:
+        return [self._names.get(domain, domain) for domain in self.known_domains]
+
+    def _append_log(
+        self, event: str, name: str, kind: str | None = None, detail: str | None = None
+    ) -> None:
+        entry = {"time": dt_util.utcnow().isoformat(), "event": event, "name": name}
+        if kind:
+            entry["kind"] = kind
+        if detail:
+            entry["detail"] = detail
+        self.log = [*self.log, entry][-LOG_MAX:]
 
     @property
     def known_titles(self) -> list[str]:
@@ -334,32 +361,65 @@ class IntegrationMonitorController:
             ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
     async def async_review(
-        self, shown: list[str], known: list[str], until_recovery: list[str]
+        self,
+        shown: list[str],
+        known: list[str],
+        until_recovery: list[str],
+        domains: list[str] | None = None,
     ) -> None:
         """Einschätzung aus dem Reparaturformular übernehmen.
 
         Angezeigte Störungen ohne Auswahl bleiben „weiter melden“ und werden nicht noch einmal gefragt.
+        `domains` = Einträge, deren ganze Integration als normal gilt.
         """
+        domains = domains or []
         for eid in shown:
             fault = self.faults.get(eid)
             if fault is None:
                 continue
-            if eid in known or eid in until_recovery:
-                self.known[eid] = {"kind": fault["kind"], "until_recovery": eid not in known}
+            name = await self.fault_name(eid)
+            entry = self.hass.config_entries.async_get_entry(eid)
+            if eid in domains and entry is not None:
+                if entry.domain not in self.known_domains:
+                    self.known_domains = [*self.known_domains, entry.domain]
+                    same = self._same_domain(entry.domain)
+                    self.known = {i: m for i, m in self.known.items() if i not in same}
+                integration = await self._integration_name(entry.domain)
+                self._append_log("marked", name, fault["kind"], f"all entries of {integration}")
+            elif eid in known or eid in until_recovery:
+                self.known[eid] = {"until_recovery": eid not in known, "name": name}
+                self._append_log(
+                    "marked", name, fault["kind"],
+                    "until recovery" if eid in until_recovery else "permanent",
+                )
             else:
                 fault["reviewed"] = True
+                self._append_log("marked", name, fault["kind"], "keep reporting")
         await self._async_flush_summary(dt_util.utcnow())
         await self._async_save()
         self._sync_issue()
 
+    def _same_domain(self, domain: str) -> set[str]:
+        return {e.entry_id for e in self.hass.config_entries.async_entries(domain)}
+
     async def async_reset_known(self) -> None:
         """Alle Einschätzungen zurücksetzen (Button): Störungen werden wieder gemeldet und gefragt."""
+        self._append_log(
+            "reset", "", detail=f"{len(self.known)} entries, {len(self.known_domains)} integrations"
+        )
         self.known.clear()
+        self.known_domains = []
         for fault in self.faults.values():
             fault.pop("reviewed", None)
         await self._async_flush_summary(dt_util.utcnow())
         await self._async_save()
         self._sync_issue()
+
+    async def domain_choice_text(self, eid: str) -> str:
+        """Auswahltext „Normal für alle Einträge von WLED“."""
+        entry = self.hass.config_entries.async_get_entry(eid)
+        integration = await self._integration_name(entry.domain) if entry else ""
+        return self._text()["choice_domain"].format(integration=integration)
 
     # --- Lebenszyklus --------------------------------------------------------
 
@@ -369,6 +429,8 @@ class IntegrationMonitorController:
         self.faults = dict(stored.get("faults") or {})
         self.disabled = dict(stored.get("disabled") or {})
         self.known = dict(stored.get("known") or {})
+        self.known_domains = list(stored.get("known_domains") or [])
+        self.log = list(stored.get("log") or [])
         if not stored.get("review_fixed"):
             # bis 0.60.0 hat ein Fehler im Formular alle Störungen sofort als „eingeschätzt“ markiert
             for fault in self.faults.values():
@@ -419,6 +481,8 @@ class IntegrationMonitorController:
                 "faults": self.faults,
                 "disabled": self.disabled,
                 "known": self.known,
+                "known_domains": self.known_domains,
+                "log": self.log,
                 "review_fixed": True,
                 "summary": self.summary,
             }
@@ -476,12 +540,14 @@ class IntegrationMonitorController:
         # Markierungen verfallen: Integration gelöscht, Art gewechselt oder (bei „bis sie wieder
         # funktioniert“) die Integration läuft wieder
         for eid, mark in list(self.known.items()):
-            if (
-                eid not in entries
-                or current.get(eid, mark["kind"]) != mark["kind"]
-                or (mark.get("until_recovery") and status.get(eid) == STATUS_OK)
-            ):
+            reason = None
+            if eid not in entries:
+                reason = "integration removed"
+            elif mark.get("until_recovery") and status.get(eid) == STATUS_OK:
+                reason = "works again"
+            if reason:
                 del self.known[eid]
+                self._append_log("mark_expired", mark.get("name") or eid, detail=reason)
                 changed = True
 
         for eid, kind in current.items():
@@ -490,6 +556,13 @@ class IntegrationMonitorController:
             fault = self.faults.get(eid)
             if fault is None or fault["kind"] != kind:
                 entry = entries[eid]
+                self._append_log(
+                    "fault" if fault is None else "kind_changed",
+                    await self.fault_name(eid),
+                    kind,
+                    f"{entry.state.value}, {count_entities(self.hass, entry)} entities"
+                    + ("" if fault is None else f", was {fault['kind']}"),
+                )
                 fault = {
                     "kind": kind,
                     "acted": False,
@@ -516,6 +589,9 @@ class IntegrationMonitorController:
 
         for eid in list(self.faults):
             if status.get(eid) == STATUS_OK and eid not in self.disabled:
+                self._append_log(
+                    "recovered", await self.fault_name(eid), self.faults[eid]["kind"]
+                )
                 del self.faults[eid]
                 changed = True
 

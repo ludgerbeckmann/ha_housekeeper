@@ -302,7 +302,7 @@ async def test_entities(hass: HomeAssistant) -> None:
            if e.platform == DOMAIN}
     assert set(ids) == {"monitor_active", "monitor_problem", "monitor_faulty",
                         "monitor_disabled", "monitor_check_now", "monitor_reenable",
-                        "monitor_reset_known"}
+                        "monitor_reset_known", "monitor_log"}
     assert hass.states.get(ids["monitor_problem"]).state == "on"
     assert hass.states.get(ids["monitor_faulty"]).state == "1"
     assert hass.states.get(ids["monitor_faulty"]).attributes["integrations"] == ["Drucker"]
@@ -605,7 +605,7 @@ async def test_review_marks_known_and_reports_the_rest(hass: HomeAssistant) -> N
     assert len(form["data_schema"].schema) == 2
     done = await flow.submit(pick(form, Drucker="known"))
     assert done["type"] is FlowResultType.CREATE_ENTRY
-    assert ctrl.known == {printer.entry_id: {"kind": "error", "until_recovery": False}}
+    assert ctrl.known == {printer.entry_id: {"until_recovery": False, "name": "printer_x: Drucker"}}
     assert ctrl.known_titles == ["Drucker"]
     assert review_issue(hass, ctrl) is None                 # alles eingeschätzt, nichts wird mehr gefragt
     last = messages(push)[-1]
@@ -697,16 +697,18 @@ async def test_permanent_mark_survives_a_recovery(hass: HomeAssistant) -> None:
     assert printer.entry_id in ctrl.known and "Drucker" not in messages(push)[-1]
 
 
-async def test_a_different_kind_of_fault_is_new(hass: HomeAssistant) -> None:
+async def test_a_different_kind_of_fault_stays_known(hass: HomeAssistant) -> None:
+    """Die Art der Störung (Fehler/nicht verfügbar) spielt keine Rolle: die Markierung bleibt."""
     printer, lamp, ctrl, push = await two_faults(hass)
     flow, form = await open_review(hass, ctrl)
     await flow.submit(pick(form, Drucker="known"))
     printer.mock_state(hass, ConfigEntryState.LOADED)       # kein Fehler mehr, aber alle Entitäten weg
     add_entities(hass, printer, ["unavailable", "unavailable"])
     await check(ctrl)
-    assert printer.entry_id not in ctrl.known              # andere Art: gilt als neu
+    assert printer.entry_id in ctrl.known
     assert ctrl.faults[printer.entry_id]["kind"] == mon.KIND_UNAVAILABLE
-    assert printer.entry_id in ctrl.pending_review()
+    assert printer.entry_id not in ctrl.pending_review()
+    assert [e["event"] for e in ctrl.log if e["event"] == "kind_changed"] == ["kind_changed"]
 
 
 async def test_reset_button_clears_the_ratings(hass: HomeAssistant) -> None:
@@ -817,3 +819,71 @@ def test_fixable_issue_has_a_fix_flow_and_no_description() -> None:
         assert {"title", "description"} <= set(issue["fix_flow"]["step"]["review"])
         assert "init" not in issue["fix_flow"]["step"], name
         assert {"nothing_to_review"} <= set(issue["fix_flow"]["abort"])
+
+
+async def test_domain_choice_covers_all_entries_of_the_integration(hass: HomeAssistant) -> None:
+    first = foreign(hass, "WLED 1", ConfigEntryState.SETUP_ERROR, "wled_x")
+    second = foreign(hass, "WLED 2", ConfigEntryState.SETUP_ERROR, "wled_x")
+    other = foreign(hass, "Lampe", ConfigEntryState.SETUP_RETRY, "lamp_x")
+    entry, ctrl, push = await _setup(hass)
+    await check(ctrl)
+    flow, form = await open_review(hass, ctrl)
+    labels = [o["label"] for o in next(iter(form["data_schema"].schema.values())).config["options"]]
+    assert any("Normal for all entries of" in label for label in labels)
+    await flow.submit(pick(form, **{"WLED 1": "domain"}))
+    assert ctrl.known_domains == ["wled_x"]
+    assert ctrl.is_known(second.entry_id, ctrl.faults[second.entry_id])      # auch der zweite Eintrag
+    assert not ctrl.is_known(other.entry_id, ctrl.faults[other.entry_id])
+    assert review_issue(hass, ctrl) is None                                   # die Lampe blieb auf „weiter melden“
+    assert ctrl.faults[other.entry_id]["reviewed"] is True
+    # ein neuer Eintrag derselben Integration wird nicht gefragt und nicht gemeldet
+    third = foreign(hass, "WLED 3", ConfigEntryState.SETUP_ERROR, "wled_x")
+    await check(ctrl)
+    assert ctrl.is_known(third.entry_id, ctrl.faults[third.entry_id])
+    assert third.entry_id not in ctrl.pending_review()
+    assert "WLED" not in messages(push)[-1]
+    # Marke überlebt die Wiederkehr und einen Neustart
+    first.mock_state(hass, ConfigEntryState.LOADED)
+    await ctrl.async_check()
+    assert ctrl.known_domains == ["wled_x"]
+    await hass.config_entries.async_reload(ctrl.entry.hub_entry_id)
+    await hass.async_block_till_done()
+    assert hass.data[DOMAIN][ctrl.entry.entry_id].known_domains == ["wled_x"]
+
+
+async def test_domain_mark_shows_in_the_sensor_and_reset_clears_it(hass: HomeAssistant) -> None:
+    foreign(hass, "WLED 1", ConfigEntryState.SETUP_ERROR, "wled_x")
+    foreign(hass, "Lampe", ConfigEntryState.SETUP_RETRY, "lamp_x")
+    entry, ctrl, push = await _setup(hass)
+    await check(ctrl)
+    flow, form = await open_review(hass, ctrl)
+    await flow.submit(pick(form, **{"WLED 1": "domain"}))
+    await hass.async_block_till_done()
+    reg = er.async_get(hass)
+    sensor = next(e.entity_id for e in reg.entities.values()
+                  if e.platform == DOMAIN and e.translation_key == "monitor_faulty")
+    assert hass.states.get(sensor).attributes["known_integrations"] == ["wled_x"]
+    await ctrl.async_reset_known()
+    assert ctrl.known_domains == [] and len(ctrl.pending_review()) == 2
+
+
+async def test_log_records_faults_ratings_expiry_and_reset(hass: HomeAssistant) -> None:
+    printer, lamp, ctrl, push = await two_faults(hass)
+    assert [e["event"] for e in ctrl.log] == ["fault", "fault"]
+    flow, form = await open_review(hass, ctrl)
+    await flow.submit(pick(form, Drucker="until_recovery", Lampe="known"))
+    printer.mock_state(hass, ConfigEntryState.LOADED)
+    await ctrl.async_check()
+    events = [(e["event"], e.get("detail")) for e in ctrl.log]
+    assert ("marked", "until recovery") in events and ("marked", "permanent") in events
+    assert ("mark_expired", "works again") in events
+    assert any(e["event"] == "recovered" and "Drucker" in e["name"] for e in ctrl.log)
+    await ctrl.async_reset_known()
+    assert ctrl.log[-1]["event"] == "reset"
+    await hass.async_block_till_done()
+    sensor = next(e.entity_id for e in er.async_get(hass).entities.values()
+                  if e.platform == DOMAIN and e.translation_key == "monitor_log")
+    assert hass.states.get(sensor).attributes["entries"][0]["event"] == "reset"
+    await hass.config_entries.async_reload(ctrl.entry.hub_entry_id)
+    await hass.async_block_till_done()
+    assert len(hass.data[DOMAIN][ctrl.entry.entry_id].log) == len(ctrl.log)

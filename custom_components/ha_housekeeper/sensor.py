@@ -68,7 +68,11 @@ def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
         async_add_entities([AlarmNextSensor(controller), AlarmLastSensor(controller)])
     elif isinstance(controller, IntegrationMonitorController):
         async_add_entities(
-            [MonitorFaultySensor(controller), MonitorDisabledSensor(controller)]
+            [
+                MonitorFaultySensor(controller),
+                MonitorDisabledSensor(controller),
+                MonitorLogSensor(controller),
+            ]
         )
     elif isinstance(controller, EnergyCostController):
         async_add_entities(
@@ -346,7 +350,26 @@ class MonitorFaultySensor(FunctionEntity, SensorEntity):
         return {
             "integrations": self._controller.faulty_titles,
             "known": self._controller.known_titles,
+            "known_integrations": self._controller.known_domain_names,
         }
+
+
+class MonitorLogSensor(FunctionEntity, SensorEntity):
+    """Protokoll des Integrationsmonitors (Störungen, Einschätzungen, verfallene Markierungen)."""
+
+    _attr_icon = "mdi:clipboard-text-clock-outline"
+    _unrecorded_attributes = frozenset({"entries"})
+
+    def __init__(self, controller) -> None:
+        super().__init__(controller, "monitor_log")
+
+    @property
+    def native_value(self) -> int:
+        return len(self._controller.log)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"entries": list(reversed(self._controller.log[-LOG_ATTR_MAX:]))}
 
 
 class MonitorDisabledSensor(FunctionEntity, SensorEntity):

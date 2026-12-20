@@ -294,6 +294,9 @@
       },
       "freshness_stale": {
         "name": "Silent sensors"
+      },
+      "monitor_log": {
+        "name": "Log"
       }
     },
     "button": {
@@ -431,7 +434,7 @@
         "step": {
           "review": {
             "title": "Review faults",
-            "description": "{count} fault(s) are waiting. The rows below are numbered like this list:\n{faults}\n\nChoose per row: “Keep reporting” (default), “Normal, do not report any more” (stops the reports as long as it stays the same kind of fault) or “Normal until it works again” (reports it again if the integration works in between and fails again). The selected answer also names the integration. Faults you leave on “Keep reporting” keep being reported and are not asked again.",
+            "description": "{count} fault(s) are waiting. The rows below are numbered like this list:\n{faults}\n\nChoose per row: “Keep reporting” (default), “Normal, do not report any more” (for this entry until it is deleted, whatever kind of fault), “Normal until it works again” (reports it again if the integration works in between and fails again) or “Normal for all entries of …” (permanently for the whole integration, new entries included). The selected answer also names the integration. Faults you leave on “Keep reporting” keep being reported and are not asked again.",
             "data": {
               "fault_1": "Fault 1",
               "fault_2": "Fault 2",

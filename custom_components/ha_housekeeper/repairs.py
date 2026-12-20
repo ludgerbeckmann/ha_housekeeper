@@ -17,7 +17,8 @@ from .integration_monitor import IntegrationMonitorController
 CHOICE_REPORT = "report"
 CHOICE_KNOWN = "known"
 CHOICE_UNTIL = "until_recovery"
-CHOICES = [CHOICE_REPORT, CHOICE_KNOWN, CHOICE_UNTIL]
+CHOICE_DOMAIN = "domain"
+CHOICES = [CHOICE_REPORT, CHOICE_KNOWN, CHOICE_UNTIL, CHOICE_DOMAIN]
 MAX_ROWS = 40  # so viele Zeilen („Störung 1…40“) hat die Übersetzung; der Rest kommt beim nächsten Öffnen
 
 
@@ -45,13 +46,16 @@ class MonitorReviewFlow(RepairsFlow):
         if user_input is not None and self._fields:
             known: list[str] = []
             until: list[str] = []
+            domains: list[str] = []
             for field, eid in self._fields.items():
                 choice = user_input.get(field, CHOICE_REPORT)
                 if choice == CHOICE_KNOWN:
                     known.append(eid)
                 elif choice == CHOICE_UNTIL:
                     until.append(eid)
-            await controller.async_review(list(self._fields.values()), known, until)
+                elif choice == CHOICE_DOMAIN:
+                    domains.append(eid)
+            await controller.async_review(list(self._fields.values()), known, until, domains)
             return self.async_create_entry(data={})
         lines = {eid: await controller.fault_label(eid) for eid in pending}
         ordered = sorted(lines, key=lambda eid: lines[eid].casefold())[:MAX_ROWS]
@@ -60,6 +64,7 @@ class MonitorReviewFlow(RepairsFlow):
         schema: dict[Any, Any] = {}
         for field, eid in self._fields.items():
             name = await controller.fault_name(eid)
+            texts = {**texts, CHOICE_DOMAIN: await controller.domain_choice_text(eid)}
             schema[vol.Optional(field, default=CHOICE_REPORT)] = selector.SelectSelector(
                 selector.SelectSelectorConfig(
                     options=[
