@@ -294,6 +294,9 @@
       },
       "freshness_stale": {
         "name": "Stumme Sensoren"
+      },
+      "monitor_log": {
+        "name": "Protokoll"
       }
     },
     "button": {
@@ -431,7 +434,7 @@
         "step": {
           "review": {
             "title": "Störungen prüfen",
-            "description": "{count} Störung(en) warten. Die Zeilen darunter sind wie diese Liste nummeriert:\n{faults}\n\nWähle je Zeile: „Weiter melden“ (Standard), „Normal, nicht mehr melden“ (stoppt die Meldungen, solange es dieselbe Art von Störung bleibt) oder „Normal, bis sie wieder funktioniert“ (meldet sie wieder, wenn die Integration zwischendurch funktioniert hat und erneut ausfällt). Die gewählte Antwort nennt auch die Integration. Störungen auf „Weiter melden“ werden weiter gemeldet und nicht noch einmal gefragt.",
+            "description": "{count} Störung(en) warten. Die Zeilen darunter sind wie diese Liste nummeriert:\n{faults}\n\nWähle je Zeile: „Weiter melden“ (Standard), „Normal, nicht mehr melden“ (für diesen Eintrag, bis er gelöscht wird, egal welche Art von Störung), „Normal, bis sie wieder funktioniert“ (meldet sie wieder, wenn die Integration zwischendurch funktioniert hat und erneut ausfällt) oder „Normal für alle Einträge von …“ (dauerhaft für die ganze Integration, auch für neue Einträge). Die gewählte Antwort nennt auch die Integration. Störungen auf „Weiter melden“ werden weiter gemeldet und nicht noch einmal gefragt.",
             "data": {
               "fault_1": "Störung 1",
               "fault_2": "Störung 2",

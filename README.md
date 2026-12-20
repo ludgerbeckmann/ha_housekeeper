@@ -946,13 +946,15 @@ Sobald es gemeldete Störungen gibt, die du noch nicht eingeschätzt hast, legt 
 **einer Zeile je Störung** („Störung 1“, „Störung 2“ …, die Beschreibung listet sie nummeriert mit allen Angaben) und einem Dropdown mit genau einer Antwort; die gewählte Antwort nennt auch die Integration, z. B. „Powercalc: Lampe → Weiter melden“:
 
 - **Weiter melden** (vorausgewählt): Die Störung bleibt in der Sammelmeldung und wird nicht noch einmal gefragt.
-- **Normal, nicht mehr melden:** Die Störung wird nicht mehr gemeldet, solange es dieselbe Art von Störung bleibt.
+- **Normal, nicht mehr melden:** Dieser Eintrag wird nicht mehr gemeldet, bis er gelöscht wird, egal welche Art von Störung (Fehlerstatus oder „alle Entitäten nicht verfügbar“).
 - **Normal, bis sie wieder funktioniert:** Wie oben, aber sobald die Integration zwischendurch funktioniert hat und erneut
   ausfällt, wird sie wieder gemeldet und gefragt (gut für saisonale Geräte, z. B. die Poolheizung im Winter).
+- **Normal für alle Einträge von …** (z. B. „WLED“, „Powercalc“): Gilt dauerhaft für die ganze Integration, auch für
+  Einträge, die später dazukommen (gut für Geräte, die oft ausgeschaltet sind, z. B. WLED-Controller). Beim Zurücksetzen
+  verschwindet auch das.
 
 In der Sammelmeldung stehen danach nur die nicht als normal markierten Störungen, am Ende „+ n als normal markiert“; solange
-noch etwas auf deine Einschätzung wartet, steht dort auch ein Hinweis (ein Tipp auf den Push öffnet die Reparaturen). Wechselt
-eine Integration die Art der Störung (z. B. von Fehlerstatus zu „alle Entitäten nicht verfügbar“), gilt sie als neu. Die
+noch etwas auf deine Einschätzung wartet, steht dort auch ein Hinweis (ein Tipp auf den Push öffnet die Reparaturen). Die
 Einschätzungen bleiben über Neustarts erhalten und lassen sich mit dem Button **Bewertungen zurücksetzen** löschen. „Normal“
 betrifft nur die Meldung: Regeln für **Neu laden** und **Deaktivieren** wirken unverändert.
 
@@ -973,7 +975,11 @@ solche Integration von Hand wieder ein, vergisst er sie.
 - `sensor` **Integrationen mit Störung** und **Vom Monitor deaktiviert** (Anzahl, Namen als Attribut)
 - `button` **Jetzt prüfen**, **Deaktivierte aktivieren** (aktiviert alle vom Monitor
   deaktivierten Integrationen wieder) und **Bewertungen zurücksetzen**
-- Der Sensor **Integrationen mit Störung** hat zusätzlich das Attribut `known` (als normal markierte Integrationen)
+- Der Sensor **Integrationen mit Störung** hat zusätzlich die Attribute `known` (als normal markierte Einträge) und
+  `known_integrations` (ganze Integrationen, die als normal gelten)
+- Der Sensor **Protokoll** (Anzahl; Attribut `entries` mit den letzten 30, neueste zuerst; im Speicher und in der Diagnose die
+  letzten 200): `fault` (neue bestätigte Störung mit Art und Zustand), `kind_changed`, `recovered`, `marked` (deine Antwort im
+  Formular), `mark_expired` (Markierung verfallen: Integration gelöscht oder „bis sie wieder funktioniert“) und `reset`
 
 ## Reparaturhinweise
 

@@ -158,6 +158,9 @@ async def async_get_config_entry_diagnostics(
             "enabled": controller.enabled,
             "faults": controller.faults,
             "disabled": controller.disabled,
+            "known": controller.known,
+            "known_domains": controller.known_domains,
+            "log": controller.log,
         }
     if isinstance(controller, AlarmClockController):
         nxt = controller.next_alarm
