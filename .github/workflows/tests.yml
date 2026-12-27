@@ -21,7 +21,11 @@ jobs:
           python-version: "3.14"
 
       - name: Abhängigkeiten installieren
-        run: pip install pytest-homeassistant-custom-component
+        # habluetooth auf die von Home Assistant vorgesehene Version: neuere brechen die Test-Fixtures
+        run: |
+          pip install pytest-homeassistant-custom-component
+          constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')"
+          pip install -c "$constraints" habluetooth
 
       - name: Tests ausführen
         run: pytest
