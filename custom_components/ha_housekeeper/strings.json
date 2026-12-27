@@ -297,6 +297,9 @@
       },
       "monitor_log": {
         "name": "Log"
+      },
+      "door_operations": {
+        "name": "Lock operations"
       }
     },
     "button": {

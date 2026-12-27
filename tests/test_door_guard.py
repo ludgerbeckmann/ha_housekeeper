@@ -794,3 +794,61 @@ async def test_relock_validation(hass: HomeAssistant) -> None:
     base = {"presence_entities": [PERSON], "mobile_enabled": False}
     assert _validate_dg({**base, "lock_relock_minutes": 5}) == {"base": "relock_needs_away"}
     assert _validate_dg({**base, "lock_relock_minutes": 5, "lock_when_away": True}) == {}
+
+
+# --- Zähler der Schaltvorgänge ------------------------------------------------
+
+OPS = "sensor.door_lock_operations"
+
+
+async def _set_lock(hass: HomeAssistant, *states: str) -> None:
+    for state in states:
+        hass.states.async_set(LOCK, state)
+        await hass.async_block_till_done()
+
+
+async def test_operations_count_guard_and_external(hass: HomeAssistant) -> None:
+    async_mock_service(hass, "lock", "lock")
+    entry = await _setup(hass, lock_state="unlocked")
+    await hass.data[DOMAIN][entry.entry_id].async_run_action("lock", "test")
+    await _set_lock(hass, "locking", "locked")            # unser Befehl
+    await _set_lock(hass, "unlocking", "unlocked", "locked")  # von außen
+    state = hass.states.get(OPS)
+    assert state.state == "3"
+    assert state.attributes["guard"] == 1 and state.attributes["external"] == 2
+    assert state.attributes["last_7_days"] == 3 and state.attributes["yesterday"] == 0
+
+
+async def test_operations_count_only_real_changes(hass: HomeAssistant) -> None:
+    await _setup(hass, lock_state="locked")
+    await _set_lock(hass, "unavailable", "locked")        # Ausfall ohne Wechsel
+    await _set_lock(hass, "unlocking", "locked")          # abgebrochen
+    assert hass.states.get(OPS).state == "0"
+    await _set_lock(hass, "unlocked", "open", "unlocked")  # Falle ziehen zählt nicht doppelt
+    assert hass.states.get(OPS).state == "1"
+    await _set_lock(hass, "unavailable", "locked")        # während des Ausfalls zugeschlossen
+    assert hass.states.get(OPS).state == "2"
+
+
+async def test_operations_roll_over_and_survive_reload(hass: HomeAssistant, freezer) -> None:
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-12-27 23:50:00+00:00")
+    entry = await _setup(hass, lock_state="locked")
+    await _set_lock(hass, "unlocked")
+    assert hass.states.get(OPS).state == "1"
+    freezer.move_to("2026-12-28 00:00:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert hass.states.get(OPS).state == "0"
+    assert hass.states.get(OPS).attributes["yesterday"] == 1
+    assert await hass.config_entries.async_reload(entry.hub_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(OPS).attributes["days"] == {"2026-12-27": 1}
+
+
+async def test_operations_older_than_60_days_are_dropped(hass: HomeAssistant) -> None:
+    entry = await _setup(hass, lock_state="locked")
+    ctrl = hass.data[DOMAIN][entry.entry_id]
+    ctrl.operations = {"2000-01-01": {"guard": 1, "external": 0}}
+    await _set_lock(hass, "unlocked")
+    assert "2000-01-01" not in ctrl.operations and len(ctrl.operations) == 1

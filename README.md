@@ -264,6 +264,13 @@ je nach Systemsprache.
 - `switch` **Automatik** (aus = alle Regeln pausieren; Attribut `paused_until`)
 - `sensor` **Letzte Aktion** (Zeitstempel; Attribute `action`, `reason`, `result`)
 - `sensor` **Protokoll** (Anzahl der Einträge; Attribut `entries` mit den letzten 30, neueste zuerst)
+- `sensor` **Schaltvorgänge** (Wechsel „aufgeschlossen“/„abgeschlossen“ heute, beginnt um Mitternacht bei 0; Attribute
+  `guard` = vom Türwächter ausgelöst, `external` = alles andere, `yesterday`, `last_7_days`, `days` = Summe je Tag der
+  letzten 60 Tage)
+
+Der Zähler zählt jeden Wechsel, den Home Assistant sieht, auch das Drehen von Hand (das kostet keinen Motorstrom, Home
+Assistant kann es aber nicht unterscheiden). Er beginnt mit dem Update bei 0 und rechnet nichts nach. Für eine eigene
+Warnung bei vielen Vorgängen reicht eine Automatisierung auf diesen Sensor.
 
 Der Zustand (Automatik an/aus, Pause, letzte Aktion, Protokoll) bleibt über Neustarts erhalten.
 
