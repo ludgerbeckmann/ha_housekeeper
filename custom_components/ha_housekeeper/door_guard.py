@@ -9,7 +9,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import Event, HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -100,6 +100,9 @@ UNLOCKED = "unlocked"
 OWN_ACTION_WINDOW = 120  # Sekunden, in denen eine Zustandsänderung als eigene gilt
 LOG_MAX = 200  # Einträge im Protokoll (ältere fallen weg)
 LOG_ATTR_MAX = 30  # Einträge, die der Sensor als Attribut zeigt
+OPS_KEEP_DAYS = 60  # Tage, für die Schaltvorgänge gezählt bleiben
+OPS_GUARD = "guard"  # vom Türwächter ausgelöst
+OPS_EXTERNAL = "external"  # alles andere (Hand, Knopf, App, andere Automatisierungen)
 SRC_RULE = "rule"
 SRC_DEVICE = "device"  # am Schloss bedient (Tastenfeld, App, Fob, Hand)
 SRC_USER = "user"  # über Home Assistant von einem Benutzer
@@ -352,6 +355,9 @@ class DoorGuardController:
         self.last_action: dict[str, Any] | None = None
         self.log: list[dict[str, Any]] = []
         self._lock_context: tuple[Any, float] | None = None
+        # Schaltvorgänge je lokalem Tag: {"2026-12-27": {"guard": 1, "external": 5}}
+        self.operations: dict[str, dict[str, int]] = {}
+        self._stable_lock: str | None = None  # letzter eindeutiger Zustand (auf/zu)
         self.open_too_long = False
         self.battery_low = False
         self._full_sent: bool | None = None     # None = noch nicht ausgewertet
@@ -438,6 +444,7 @@ class DoorGuardController:
                 else None,
                 "last_action": self.last_action,
                 "log": self.log,
+                "operations": self.operations,
                 "battery_low": self.battery_low,
                 "full_sent": self._full_sent,
             }
@@ -523,6 +530,18 @@ class DoorGuardController:
             self.paused_until = dt_util.parse_datetime(raw)
         self.last_action = stored.get("last_action")
         self.log = list(stored.get("log") or [])
+        self.operations = dict(stored.get("operations") or {})
+        lock = self.hass.states.get(self._opt(CONF_LOCK))
+        if lock is not None and lock.state in (LOCKED, UNLOCKED):
+            self._stable_lock = lock.state
+
+        @callback
+        def _new_day(_now: datetime) -> None:
+            self._notify_dispatch()
+
+        self._unsubs.append(
+            async_track_time_change(self.hass, _new_day, hour=0, minute=0, second=0)
+        )
         self.battery_low = bool(stored.get("battery_low", False))
         self._full_sent = stored.get("full_sent")
         self._schedule_pause_end()
@@ -763,13 +782,25 @@ class DoorGuardController:
             # der Verursacher steht oft nur am Zwischenzustand (locking/unlocking)
             self._lock_context = (new.context, time.monotonic())
             return
-        if new.state not in (LOCKED, UNLOCKED) or old.state in _IGNORED_STATES:
+        if new.state not in (LOCKED, UNLOCKED):
+            return
+        own = self._own_target == new.state and time.monotonic() < self._own_until
+        # Zählen nach dem letzten eindeutigen Zustand: auch nach „open“ oder einem Ausfall nur echte Wechsel
+        counted = self._stable_lock is not None and new.state != self._stable_lock
+        self._stable_lock = new.state
+        if counted:
+            self._count_operation(OPS_GUARD if own else OPS_EXTERNAL)
+        if old.state in _IGNORED_STATES:
+            if counted:
+                await self._async_save()
             return
         if self._own_target == new.state and time.monotonic() < self._own_until:
             self._own_target = None
             self._lock_context = None
             if new.state == LOCKED:
                 self._cancel_timer("relock")
+            if counted:
+                await self._async_save()
             return
         if new.state == LOCKED:
             self._pending_lock = None
@@ -824,6 +855,28 @@ class DoorGuardController:
                 await self._async_run_rule(rule, "relock", ignore_pause=True)
 
         self._set_timer("relock", minutes * 60, _later)
+
+    # --- Zähler der Schaltvorgänge -------------------------------------------
+
+    def _count_operation(self, source: str) -> None:
+        """Abgeschlossenen Wechsel (auf oder zu) zählen (gespeichert wird vom Aufrufer)."""
+        today = dt_util.now().date()
+        day = {OPS_GUARD: 0, OPS_EXTERNAL: 0, **self.operations.get(today.isoformat(), {})}
+        day[source] += 1
+        oldest = (today - timedelta(days=OPS_KEEP_DAYS - 1)).isoformat()
+        self.operations = {
+            key: value
+            for key, value in {**self.operations, today.isoformat(): day}.items()
+            if key >= oldest
+        }
+
+    def operations_on(self, days_ago: int = 0) -> dict[str, int]:
+        key = (dt_util.now().date() - timedelta(days=days_ago)).isoformat()
+        return {OPS_GUARD: 0, OPS_EXTERNAL: 0, **self.operations.get(key, {})}
+
+    def operations_total(self, days: int) -> int:
+        """Summe der letzten `days` Tage einschließlich heute."""
+        return sum(sum(self.operations_on(i).values()) for i in range(days))
 
     def _schedule_pause_end(self) -> None:
         self._cancel_timer("pause_end")

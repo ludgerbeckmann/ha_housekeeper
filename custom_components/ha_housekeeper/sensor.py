@@ -49,7 +49,13 @@ async def async_setup_entry(
 
 def _add_entities(hass: HomeAssistant, controller, async_add_entities) -> None:
     if isinstance(controller, DoorGuardController):
-        async_add_entities([DoorLastActionSensor(controller), DoorLogSensor(controller)])
+        async_add_entities(
+            [
+                DoorLastActionSensor(controller),
+                DoorLogSensor(controller),
+                DoorOperationsSensor(controller),
+            ]
+        )
     elif isinstance(controller, DoorbellController):
         async_add_entities([DoorbellLastRingSensor(controller)])
     elif isinstance(controller, PoolPumpController):
@@ -190,6 +196,34 @@ class DoorLogSensor(FunctionEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {"entries": list(reversed(self._controller.log[-LOG_ATTR_MAX:]))}
+
+
+class DoorOperationsSensor(FunctionEntity, SensorEntity):
+    """Schaltvorgänge des Schlosses heute (auf und zu), aufgeteilt nach Türwächter und extern."""
+
+    _attr_icon = "mdi:counter"
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _unrecorded_attributes = frozenset({"days"})
+
+    def __init__(self, controller) -> None:
+        super().__init__(controller, "door_operations")
+
+    @property
+    def native_value(self) -> int:
+        return sum(self._controller.operations_on().values())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        controller = self._controller
+        return {
+            **controller.operations_on(),
+            "yesterday": sum(controller.operations_on(1).values()),
+            "last_7_days": controller.operations_total(7),
+            "days": {
+                day: sum(values.values())
+                for day, values in sorted(controller.operations.items(), reverse=True)
+            },
+        }
 
 
 class DoorbellLastRingSensor(FunctionEntity, SensorEntity):
