@@ -1,9 +1,10 @@
-"""Logik der Funktion "Sensormonitor": meldet Sensoren, die zu lange nichts mehr gesendet haben."""
+"""Logik der Funktion "Sensormonitor": meldet Sensoren, die zu lange nichts mehr gesendet haben, und Zählersprünge."""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
+import math
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -15,15 +16,19 @@ from homeassistant.helpers.event import (
     async_track_state_report_event,
     async_track_time_interval,
 )
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
     CONF_FG_AGE,
+    CONF_FG_JUMPS,
+    CONF_FG_MAX_JUMP,
     CONF_FG_MODE,
     CONF_FG_SENSORS,
     CONF_FG_UNIT,
     DEFAULT_FG_AGE,
+    DEFAULT_FG_MAX_JUMP,
     DOMAIN,
     FG_MODE_CHANGED,
     FG_MODE_REPORTED,
@@ -38,6 +43,8 @@ STORE_VERSION = 1
 CHECK_INTERVAL = timedelta(minutes=10)
 _UNKNOWN = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 STALE_KIND = "stale"
+JUMP_KIND = "jump"
+SAVE_DELAY = 60       # Sekunden: Zählerstände ändern sich oft, nicht jede Änderung einzeln schreiben
 
 _TEXT = {
     "de": {
@@ -46,6 +53,8 @@ _TEXT = {
         "changed": "• {name} – seit {age} unverändert (zuletzt {last})",
         "unavailable": "• {name} – seit {age} nicht verfügbar (seit {last})",
         "spoken": "{count} Sensoren ohne Meldung.",
+        "drop": "{name} ist von {old} auf {new}{unit} gefallen.",
+        "rise": "{name} ist auf einmal von {old} auf {new}{unit} gestiegen.",
         "day": "T",
         "hour": "Std.",
         "minute": "Min.",
@@ -56,6 +65,8 @@ _TEXT = {
         "changed": "• {name} – unchanged for {age} (last change {last})",
         "unavailable": "• {name} – unavailable for {age} (since {last})",
         "spoken": "{count} sensors not reporting.",
+        "drop": "{name} dropped from {old} to {new}{unit}.",
+        "rise": "{name} jumped from {old} to {new}{unit}.",
         "day": "d",
         "hour": "h",
         "minute": "min",
@@ -76,6 +87,32 @@ def format_age(age: timedelta, text: dict[str, str]) -> str:
     if hours:
         return f"{hours} {text['hour']}"
     return f"{mins} {text['minute']}"
+
+
+def number(state: Any) -> float | None:
+    """Zahlenwert eines Zustands (`None` = fehlt, nicht verfügbar oder keine Zahl)."""
+    if state is None or state.state in _UNKNOWN:
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def jump_kind(old: float | None, new: float, max_jump: float) -> str | None:
+    """Zählersprung zwischen zwei Ständen: `drop` (gefallen), `rise` (zu viel gestiegen) oder `None`."""
+    if old is None:
+        return None
+    if new < old:
+        return "drop"
+    return "rise" if new - old > max_jump else None
+
+
+def format_value(value: float, german: bool) -> str:
+    """Zählerstand mit höchstens drei Nachkommastellen („11057,5“)."""
+    text = f"{value:.3f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",") if german else text
 
 
 def last_seen(state: Any, mode: str) -> datetime | None:
@@ -105,6 +142,8 @@ class FreshnessGuardController:
         self.enabled = True
         # stumme Sensoren: Entität -> Zeitpunkt der letzten Meldung (ISO)
         self.stale: dict[str, str] = {}
+        self.values: dict[str, float] = {}   # letzter Zählerstand je Sensor (nur mit Sprungmeldung)
+        self._started = False                # Sprünge erst prüfen, wenn Home Assistant läuft
         self._sent: list[str] = []           # Entitäten der zuletzt gesendeten Meldung
         self._live: set[str] = set()         # seit dem Start hat der Sensor etwas gemeldet
         self._get = entry_opt(entry)
@@ -130,6 +169,14 @@ class FreshnessGuardController:
         unit = self._get(CONF_FG_UNIT)
         return timedelta(days=value) if unit == FG_UNIT_DAYS else timedelta(hours=value)
 
+    @property
+    def report_jumps(self) -> bool:
+        return bool(self._get(CONF_FG_JUMPS, False))
+
+    @property
+    def max_jump(self) -> float:
+        return float(self._get(CONF_FG_MAX_JUMP, DEFAULT_FG_MAX_JUMP))
+
     def _text(self) -> dict[str, str]:
         return _TEXT["de" if (self.hass.config.language or "").startswith("de") else "en"]
 
@@ -144,8 +191,11 @@ class FreshnessGuardController:
     def _notify(self) -> None:
         async_dispatcher_send(self.hass, signal_update(self.entry.entry_id))
 
+    def _stored(self) -> dict[str, Any]:
+        return {"enabled": self.enabled, "stale": self.stale, "values": self.values}
+
     async def _async_save(self) -> None:
-        await self._store.async_save({"enabled": self.enabled, "stale": self.stale})
+        await self._store.async_save(self._stored())
 
     # --- Lebenszyklus ------------------------------------------------------------
 
@@ -153,6 +203,8 @@ class FreshnessGuardController:
         stored = await self._store.async_load() or {}
         self.enabled = bool(stored.get("enabled", True))
         self.stale = {k: v for k, v in (stored.get("stale") or {}).items() if k in self.sensors}
+        if self.report_jumps:
+            self.values = {k: v for k, v in (stored.get("values") or {}).items() if k in self.sensors}
         if self.stale:
             self._sent = sorted(self.stale)   # die Meldung dazu wurde schon gesendet
         if self.sensors:
@@ -164,11 +216,16 @@ class FreshnessGuardController:
             )
         self._unsubs.append(async_track_time_interval(self.hass, self._on_tick, CHECK_INTERVAL))
         await self.async_check()
+        if self.report_jumps:
+            # während des Starts melden Sensoren Zwischenstände, und die Push-Dienste fehlen noch
+            self._unsubs.append(async_at_started(self.hass, self._on_started))
 
-    def async_stop(self) -> None:
+    async def async_stop(self) -> None:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        if self.report_jumps:
+            await self._async_save()       # ausstehende Zählerstände sichern
 
     async def async_set_enabled(self, enabled: bool) -> None:
         self.enabled = enabled
@@ -177,12 +234,41 @@ class FreshnessGuardController:
 
     # --- Auswertung ----------------------------------------------------------------
 
+    async def _on_started(self, _hass: HomeAssistant) -> None:
+        self._started = True
+        for entity_id in self.sensors:
+            await self._async_check_jump(entity_id)
+
+    async def _async_check_jump(self, entity_id: str) -> None:
+        """Neuen Stand mit dem letzten vergleichen und einen Sprung einmal melden."""
+        state = self.hass.states.get(entity_id)
+        new = number(state)
+        old = self.values.get(entity_id)
+        if new is None or new == old:
+            return
+        self.values[entity_id] = new
+        self._store.async_delay_save(self._stored, SAVE_DELAY)
+        kind = jump_kind(old, new, self.max_jump)
+        if kind is None or not self.enabled:
+            return
+        german = (self.hass.config.language or "").startswith("de")
+        unit = state.attributes.get("unit_of_measurement")
+        message = self._text()[kind].format(
+            name=state.name,
+            old=format_value(old, german),
+            new=format_value(new, german),
+            unit=f" {unit}" if unit else "",
+        )
+        await self._notifier.async_send(message, kind=f"{JUMP_KIND}_{slugify(entity_id)}", spoken=message)
+
     @callback
     def _on_event(self, event: Event) -> None:
         entity_id = event.data["entity_id"]
         self._live.add(entity_id)
         if entity_id in self.stale:        # meldet wieder: Entwarnung sofort
             self.hass.async_create_task(self.async_check())
+        if self.report_jumps and self._started:
+            self.hass.async_create_task(self._async_check_jump(entity_id))
 
     async def _on_tick(self, _now: datetime) -> None:
         await self.async_check()

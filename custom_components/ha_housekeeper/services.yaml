@@ -27,3 +27,32 @@ send_ir_command:
           min: 1
           max: 20
           mode: box
+
+correct_consumption:
+  fields:
+    kind:
+      required: true
+      selector:
+        select:
+          translation_key: utility_kind
+          options:
+            - gas
+            - water
+    value:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: any
+          unit_of_measurement: m³
+          mode: box
+    month:
+      required: false
+      example: "2026-12"
+      selector:
+        text:
+    entry_id:
+      required: false
+      selector:
+        text:

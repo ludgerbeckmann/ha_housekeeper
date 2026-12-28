@@ -19,6 +19,9 @@ from .const import (
     REMOVED_FUNCTIONS,
     ATTR_DURATION,
     ATTR_ENTRY_ID,
+    ATTR_KIND,
+    ATTR_MONTH,
+    ATTR_VALUE,
     CONF_FUNCTION_TYPE,
     CONF_HUB,
     DOMAIN,
@@ -38,6 +41,7 @@ from .const import (
     FUNCTION_PLATFORMS,
     instance_name,
     instance_title,
+    SERVICE_CORRECT_CONSUMPTION,
     SERVICE_RUN_PUMP,
 )
 from .alarm_clock import AlarmClockController
@@ -47,7 +51,7 @@ from .freshness_guard import FreshnessGuardController
 from .energy_cost import EnergyCostController
 from .door_guard import DoorGuardController
 from .doorbell import DoorbellController
-from .energy_monitor import EnergyMonitorController
+from .energy_monitor import UTILITIES, EnergyMonitorController
 from .integration_monitor import IntegrationMonitorController
 from .ir_remote import IrRemoteController
 from .llm_usage import LlmUsageController
@@ -85,6 +89,16 @@ RUN_PUMP_SCHEMA = vol.Schema(
 )
 
 
+CORRECT_CONSUMPTION_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_KIND): vol.In(list(UTILITIES)),
+        vol.Required(ATTR_VALUE): vol.All(vol.Coerce(float), vol.Range(min=0, max=100000)),
+        vol.Optional(ATTR_MONTH): vol.All(cv.string, vol.Match(r"^\d{4}-(0[1-9]|1[0-2])$")),
+        vol.Optional(ATTR_ENTRY_ID): cv.string,
+    }
+)
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Dienste registrieren."""
     hass.data.setdefault(DOMAIN, {})
@@ -108,6 +122,30 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.services.async_register(
         DOMAIN, SERVICE_RUN_PUMP, _run_pump, schema=RUN_PUMP_SCHEMA
+    )
+
+    async def _correct_consumption(call: ServiceCall) -> None:
+        monitors = {
+            entry_id: c
+            for entry_id, c in hass.data[DOMAIN].items()
+            if isinstance(c, EnergyMonitorController)
+        }
+        entry_id = call.data.get(ATTR_ENTRY_ID)
+        if entry_id is None:
+            if len(monitors) != 1:
+                raise ServiceValidationError(
+                    "Kein Energiemonitor geladen" if not monitors
+                    else "Es gibt mehrere Energiemonitore, bitte die ID angeben"
+                )
+            (entry_id,) = monitors
+        elif entry_id not in monitors:
+            raise ServiceValidationError(f"Unbekannter Energiemonitor: {entry_id}")
+        await monitors[entry_id].async_correct_consumption(
+            call.data[ATTR_KIND], call.data[ATTR_VALUE], call.data.get(ATTR_MONTH)
+        )
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_CORRECT_CONSUMPTION, _correct_consumption, schema=CORRECT_CONSUMPTION_SCHEMA
     )
     return True
 

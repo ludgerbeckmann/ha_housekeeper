@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
+import math
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -54,6 +57,11 @@ _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 CHECK_INTERVAL = timedelta(minutes=1)
 KEEP_MONTHS = 36
+# Wasser und Gas: ein größerer Anstieg ist kein Verbrauch, sondern ein Zählersprung (z. B. korrigierter Stand)
+MAX_JUMP = 20.0            # m³ auf einmal
+MAX_RATE = 10.0            # m³ je Stunde, wenn der letzte neue Stand länger zurückliegt
+METER_JUMP = "meter_jump"
+_METER_NAMES = {"de": {"water": "Wasser", "gas": "Gas"}, "en": {"water": "Water", "gas": "Gas"}}
 _UNKNOWN = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 # Summen je Zeitraum: Netzbezug und PV-Eigenverbrauch je Einheit, dazu der Verbrauch laut Zwischenzähler,
@@ -153,13 +161,19 @@ def share_a(acc: dict[str, float]) -> float | None:
     return None if total <= 0 else acc["cons_a"] / total * 100
 
 
+def max_increase(hours: float) -> float:
+    """Größter glaubhafter Anstieg (m³) eines Wasser- oder Gaszählers nach `hours` ohne neuen Stand."""
+    return max(MAX_JUMP, MAX_RATE * hours)
+
+
 def _number(state: Any) -> float | None:
     if state is None or state.state in _UNKNOWN:
         return None
     try:
-        return float(state.state)
+        value = float(state.state)
     except ValueError:
         return None
+    return value if math.isfinite(value) else None
 
 
 # --- Controller --------------------------------------------------------------------------------
@@ -175,6 +189,7 @@ class EnergyMonitorController:
         self.entry = entry
         self.baseline: dict[str, float] | None = None
         self.util_baseline: dict[str, float] = {}
+        self.util_time: dict[str, str] = {}         # Zeitpunkt des letzten neuen Stands (ISO)
         self.baseline_time: datetime | None = None
         self.totals: dict[str, float] = {key: 0.0 for key in KEYS}
         self.months: dict[str, dict[str, float]] = {}
@@ -272,6 +287,7 @@ class EnergyMonitorController:
         stored = await self._store.async_load() or {}
         self.baseline = stored.get("baseline")
         self.util_baseline = stored.get("util_baseline") or {}
+        self.util_time = stored.get("util_time") or {}
         self.baseline_time = dt_util.parse_datetime(stored.get("baseline_time") or "")
         self.totals = {**self.totals, **(stored.get("totals") or {})}
         self.months = stored.get("months") or {}
@@ -291,6 +307,7 @@ class EnergyMonitorController:
             {
                 "baseline": self.baseline,
                 "util_baseline": self.util_baseline,
+                "util_time": self.util_time,
                 "baseline_time": self.baseline_time.isoformat() if self.baseline_time else None,
                 "totals": self.totals,
                 "months": self.months,
@@ -313,11 +330,65 @@ class EnergyMonitorController:
             values[CONF_EM_COMMON_METER] = number
         return values
 
+    def _set_util_baseline(self, kind: str, number: float) -> None:
+        self.util_baseline[kind] = number
+        self.util_time[kind] = dt_util.utcnow().isoformat()
+
+    def _hours_since(self, kind: str) -> float:
+        """Stunden seit dem letzten neuen Stand (0, wenn unbekannt)."""
+        since = dt_util.parse_datetime(self.util_time.get(kind) or "")
+        return 0.0 if since is None else max((dt_util.utcnow() - since).total_seconds() / 3600, 0.0)
+
+    def _report_jump(self, kind: str, last: float, number: float) -> None:
+        """Verworfenen Zählersprung im Protokoll und als Reparaturhinweis (mit Bestätigen) zeigen."""
+        _LOGGER.warning(
+            "%s: Zählersprung bei %s von %s auf %s m³ wird nicht als Verbrauch gezählt",
+            self.entry.title, _METER_NAMES["de"][kind], last, number,
+        )
+        issue_id = f"{self.entry.entry_id}_{METER_JUMP}_{kind}"
+        german = (self.hass.config.language or "").startswith("de")
+        ir.async_delete_issue(self.hass, DOMAIN, issue_id)     # ein neuer Sprung erscheint auch nach „Ignorieren“
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            data={"kind": METER_JUMP},
+            is_fixable=True,
+            is_persistent=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=METER_JUMP,
+            translation_placeholders={
+                "entry": self.entry.title,
+                "meter": _METER_NAMES["de" if german else "en"][kind],
+                "old": f"{last:.2f}",
+                "new": f"{number:.2f}",
+                "volume": f"{number - last:.2f}",
+            },
+        )
+
+    async def async_correct_consumption(self, kind: str, value: float, month: str | None = None) -> None:
+        """Verbrauch (m³) eines gespeicherten Monats auf `value` setzen; der Zählerstand bleibt unverändert."""
+        if not self.configured(kind):
+            raise ServiceValidationError(
+                f"{self.entry.title}: für {_METER_NAMES['de'][kind]} ist kein Zähler gewählt"
+            )
+        key = month or self.month_key()
+        if key not in self.months and key != self.month_key():
+            raise ServiceValidationError(f"{self.entry.title}: für {key} gibt es keine Werte")
+        old = self.month(key).get(kind, 0.0)
+        part = {kind: value - old}
+        self.months[key] = {**add_up(self.months.get(key), part), kind: value}
+        self.totals = add_up(self.totals, part)
+        _LOGGER.info("%s: %s %s von %s auf %s m³ korrigiert", self.entry.title, kind, key, old, value)
+        await self._async_save()
+        async_dispatcher_send(self.hass, signal_update(self.entry.entry_id))
+
     async def _async_update_utilities(self) -> None:
         """Wasser und Gas: der Verbrauch seit dem letzten Stand gehört zum laufenden Monat (kein Verteilen nötig)."""
         changed = False
         for kind in UTILITIES:
             if not self.configured(kind):
+                self.util_time.pop(kind, None)
                 if self.util_baseline.pop(kind, None) is not None:
                     changed = True
                 continue
@@ -326,16 +397,21 @@ class EnergyMonitorController:
                 continue                            # Zähler unklar: der Zeitraum wächst weiter
             last = self.util_baseline.get(kind)
             if last is None or number < last:       # erster Stand oder Zähler zurückgesetzt
-                self.util_baseline[kind] = number
+                self._set_util_baseline(kind, number)
                 changed = True
                 continue
             if number == last:
+                continue
+            if number - last > max_increase(self._hours_since(kind)):
+                self._report_jump(kind, last, number)   # kein Verbrauch: nur den neuen Stand übernehmen
+                self._set_util_baseline(kind, number)
+                changed = True
                 continue
             part = {kind: number - last}
             key = self.month_key()
             self.months[key] = add_up(self.months.get(key), part)
             self.totals = add_up(self.totals, part)
-            self.util_baseline[kind] = number
+            self._set_util_baseline(kind, number)
             changed = True
         if changed:
             await self._async_save()

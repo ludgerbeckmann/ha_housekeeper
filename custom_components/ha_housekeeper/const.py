@@ -341,6 +341,10 @@ W_DAYS = "days"
 MAX_WINDOWS = 8
 
 SERVICE_RUN_PUMP = "run_pump"
+SERVICE_CORRECT_CONSUMPTION = "correct_consumption"
+ATTR_KIND = "kind"
+ATTR_MONTH = "month"
+ATTR_VALUE = "value"
 ATTR_DURATION = "duration"
 ATTR_ENTRY_ID = "entry_id"
 
@@ -550,6 +554,9 @@ FG_MODE_REPORTED = "reported"              # Sensor hat zuletzt gemeldet (auch b
 FG_MODE_CHANGED = "changed"                # Wert hat sich zuletzt geändert
 FG_MODES = [FG_MODE_REPORTED, FG_MODE_CHANGED]
 DEFAULT_FG_AGE = 24
+CONF_FG_JUMPS = "report_jumps"             # Zählersprünge melden (fallender Wert, zu großer Anstieg)
+CONF_FG_MAX_JUMP = "max_jump"              # größter Anstieg auf einmal, der noch als normal gilt
+DEFAULT_FG_MAX_JUMP = 20
 
 # --- IR-Fernbedienung ---
 CONF_REMOTES = "remotes"          # `remote`-Entitäten (Sender), z. B. Broadlink RM4 mini
