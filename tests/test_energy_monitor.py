@@ -4,6 +4,8 @@ from datetime import timedelta
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -11,7 +13,7 @@ from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from .helpers import is_menu, make_entry, new_instance, reconfigure
 from custom_components.ha_housekeeper.const import DOMAIN
 from custom_components.ha_housekeeper.energy_monitor import (
-    common_part, persons_share_b, settle, share_a, split_interval, utility_cost_b,
+    common_part, max_increase, persons_share_b, settle, share_a, split_interval, utility_cost_b,
 )
 from custom_components.ha_housekeeper.flows.energy import pv_price_value
 from custom_components.ha_housekeeper.issues import collect_references
@@ -213,6 +215,7 @@ async def test_water_and_gas(hass: HomeAssistant, freezer) -> None:
     assert controller.util_baseline == {"water": 100.0, "gas": 500.0}
     hass.states.async_set(WATER, "110")
     hass.states.async_set(GAS, "530")
+    freezer.tick(timedelta(hours=3))                                         # 30 m³ in drei Stunden sind glaubhaft
     await _tick(hass, freezer)
     assert controller.month()["water"] == pytest.approx(10) and controller.month()["gas"] == pytest.approx(30)
     water = hass.states.get(_entity(hass, "energy_water_cost_month", entry))
@@ -284,3 +287,86 @@ def test_common_references() -> None:
     entry = make_entry(domain=DOMAIN, title="Haus", data={**BASE, "common_meter": "sensor.common"})
     entities, _ = collect_references(entry.sub)
     assert "sensor.common" in set(entities)
+
+
+# --- Zählersprünge und Korrektur (Wasser/Gas) --------------------------------------------------
+
+
+async def _correct(hass, **data):
+    await hass.services.async_call(DOMAIN, "correct_consumption", data, blocking=True)
+
+
+def test_max_increase() -> None:
+    assert max_increase(0) == 20 and max_increase(1) == 20 and max_increase(5) == 50
+
+
+async def test_meter_jump_is_not_counted(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-12-28 09:00:00+01:00")
+    hass.states.async_set(GAS, "0.5")
+    entry, controller = await _setup(hass, gas_meter=GAS, area_a=100.0, area_b=50.0)
+    hass.states.async_set(GAS, "11132.24")                       # Stand korrigiert
+    await _tick(hass, freezer)
+    assert controller.month()["gas"] == 0 and controller.util_baseline["gas"] == 11132.24
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"{entry.entry_id}_meter_jump_gas")
+    assert issue is not None and issue.is_fixable and issue.translation_placeholders["volume"] == "11131.74"
+    hass.states.async_set(GAS, "11132.74")                       # danach wird normal weitergezählt
+    await _tick(hass, freezer)
+    assert controller.month()["gas"] == pytest.approx(0.5) and controller.totals["gas"] == pytest.approx(0.5)
+
+
+async def test_long_gap_counts_after_restart(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-12-01 09:00:00+01:00")
+    hass.states.async_set(GAS, "100")
+    entry, controller = await _setup(hass, gas_meter=GAS, area_a=100.0, area_b=50.0)
+    assert await hass.config_entries.async_unload(entry.hub_id)
+    freezer.move_to("2026-12-04 09:00:00+01:00")                 # drei Tage aus: 60 m³ sind glaubhaft
+    hass.states.async_set(GAS, "160")
+    assert await hass.config_entries.async_setup(entry.hub_id)
+    await hass.async_block_till_done()
+    assert hass.data[DOMAIN][entry.entry_id].month()["gas"] == pytest.approx(60)
+
+
+async def test_correct_consumption(hass: HomeAssistant, freezer) -> None:
+    freezer.move_to("2026-11-20 12:00:00+01:00")
+    hass.states.async_set(GAS, "100")
+    entry, controller = await _setup(hass, gas_meter=GAS, gas_price=1.0, area_a=100.0, area_b=50.0)
+    hass.states.async_set(GAS, "110")
+    await _tick(hass, freezer)
+    freezer.move_to("2026-12-02 12:00:00+01:00")
+    hass.states.async_set(GAS, "115")
+    await _tick(hass, freezer)
+    await _correct(hass, kind="gas", value=7.5)                  # laufender Monat
+    await _correct(hass, kind="gas", value=4, month="2026-11", entry_id=entry.entry_id)
+    assert controller.month()["gas"] == 7.5 and controller.month("2026-11")["gas"] == 4
+    assert controller.totals["gas"] == pytest.approx(11.5) and controller.util_baseline["gas"] == 115
+    await hass.async_block_till_done()
+    assert float(hass.states.get(_entity(hass, "energy_gas_month", entry)).state) == 7.5
+    assert float(hass.states.get(_entity(hass, "energy_gas_year", entry)).state) == 11.5
+    hass.states.async_set(GAS, "116")
+    await _tick(hass, freezer)
+    assert controller.month()["gas"] == pytest.approx(8.5)
+    for bad in ({"kind": "water", "value": 1}, {"kind": "gas", "value": 1, "month": "2026-01"},
+                {"kind": "gas", "value": 1, "entry_id": "x"}):
+        with pytest.raises(ServiceValidationError):
+            await _correct(hass, **bad)
+    # bleibt nach einem Neuladen erhalten
+    assert await hass.config_entries.async_reload(entry.hub_id)
+    await hass.async_block_till_done()
+    assert hass.data[DOMAIN][entry.entry_id].month("2026-11")["gas"] == 4
+
+
+async def test_jump_notice_can_be_confirmed(hass: HomeAssistant, freezer) -> None:
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "repairs", {})
+    hass.states.async_set(GAS, "0")
+    entry, _ = await _setup(hass, gas_meter=GAS, area_a=100.0, area_b=50.0)
+    hass.states.async_set(GAS, "5000")
+    await _tick(hass, freezer)
+    issue_id = f"{entry.entry_id}_meter_jump_gas"
+    manager = hass.data["repairs"]["flow_manager"]
+    form = await manager.async_init(DOMAIN, data={"issue_id": issue_id})
+    assert form["step_id"] == "confirm" and form["description_placeholders"]["meter"] == "Gas"
+    done = await manager.async_configure(form["flow_id"], {})
+    assert done["type"] is FlowResultType.CREATE_ENTRY
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None

@@ -3,7 +3,7 @@
 import asyncio
 from datetime import timedelta
 
-from homeassistant.core import HomeAssistant, State
+from homeassistant.core import CoreState, HomeAssistant, State
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -14,7 +14,9 @@ from pytest_homeassistant_custom_component.common import (
 
 from .helpers import is_menu, make_entry, new_instance, reconfigure, sectioned
 from custom_components.ha_housekeeper.const import DOMAIN
-from custom_components.ha_housekeeper.freshness_guard import format_age, last_seen
+from custom_components.ha_housekeeper.freshness_guard import (
+    format_age, format_value, jump_kind, last_seen,
+)
 from custom_components.ha_housekeeper.issues import collect_references
 
 SENSOR = "sensor.wasserzaehler"
@@ -210,6 +212,69 @@ async def test_a_silent_sensor_stays_reported_across_a_restart(hass: HomeAssista
     assert not ctrl2.stale and push[-1].data["message"] == "clear_notification"
 
 
+# --- Zählersprünge -----------------------------------------------------------------------------
+
+
+def test_jump_kind_and_format() -> None:
+    assert jump_kind(None, 5, 20) is None and jump_kind(5, 25, 20) is None
+    assert jump_kind(5, 25.1, 20) == "rise" and jump_kind(5, 4.9, 20) == "drop"
+    assert format_value(11057.5, True) == "11057,5" and format_value(0.0, True) == "0"
+    assert format_value(1.2345, False) == "1.234" and format_value(100.0, False) == "100"
+
+
+async def _value(hass, value) -> None:
+    hass.states.async_set(SENSOR, value, ATTRS)
+    await hass.async_block_till_done()
+
+
+async def test_jumps_are_reported_once(hass: HomeAssistant, freezer) -> None:
+    entry, ctrl, push = await _setup(hass, freezer, value="11057.5", report_jumps=True, max_jump=20)
+    hass.config.language = "de"
+    await _value(hass, "11060")                                            # normaler Verbrauch
+    assert not _messages(push)
+    await _value(hass, "unavailable")
+    await _value(hass, "0.0")
+    assert _messages(push) == ["Wasserzähler ist von 11060 auf 0 m³ gefallen."]
+    await _value(hass, "0.4")
+    assert len(_messages(push)) == 1
+    await _value(hass, "11132.24")
+    assert _messages(push)[1] == "Wasserzähler ist auf einmal von 0,4 auf 11132,24 m³ gestiegen."
+
+
+async def test_jumps_are_off_by_default_and_with_the_switch(hass: HomeAssistant, freezer) -> None:
+    entry, ctrl, push = await _setup(hass, freezer)
+    await _value(hass, "0")
+    assert not _messages(push) and not ctrl.values
+    entry, ctrl, push = await _setup_second(hass, freezer)
+    await ctrl.async_set_enabled(False)
+    await _value(hass, "500")
+    assert not _messages(push) and ctrl.values == {SENSOR: 500.0}          # der Stand läuft mit
+    await ctrl.async_set_enabled(True)
+    await _value(hass, "501")
+    assert not _messages(push)
+
+
+async def _setup_second(hass, freezer):
+    for hub in hass.config_entries.async_entries(DOMAIN):
+        await hass.config_entries.async_remove(hub.entry_id)
+    return await _setup(hass, freezer, report_jumps=True, max_jump=20)
+
+
+async def test_jump_across_a_restart_is_reported_after_the_start(hass: HomeAssistant, freezer) -> None:
+    entry, ctrl, push = await _setup(hass, freezer, report_jumps=True, max_jump=20)
+    await _value(hass, "124")
+    assert await hass.config_entries.async_unload(entry.hub_id)
+    hass.set_state(CoreState.starting)
+    hass.states.async_set(SENSOR, "0", ATTRS)
+    assert await hass.config_entries.async_setup(entry.hub_id)
+    await hass.async_block_till_done()
+    assert not _messages(push)                                             # erst nach dem Start
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire("homeassistant_started")
+    await hass.async_block_till_done()
+    assert _messages(push) == ["Wasserzähler dropped from 124 to 0 m³."]
+
+
 # --- Dialoge und Verweise ------------------------------------------------------------------
 
 
@@ -240,11 +305,13 @@ async def test_settings_page_saves(hass: HomeAssistant, freezer) -> None:
     assert result["step_id"] == "fg_settings" and not is_menu(result)
     data = {"name": "Heizung", "freshness_sensors": [SENSOR, OTHER], "max_age": 2,
             "max_age_unit": "days", "check_mode": "changed", "mobile_enabled": True,
-            "mobile_targets": ["mobile_app_phone"], "tts_enabled": False, "persistent_enabled": False}
+            "mobile_targets": ["mobile_app_phone"], "tts_enabled": False, "persistent_enabled": False,
+            "report_jumps": True, "max_jump": 5.5}
     done = await flow.async_configure(result["flow_id"], sectioned(data))
     assert done["type"] is FlowResultType.ABORT and done["reason"] == "reconfigure_successful"
     assert entry.options["freshness_sensors"] == [SENSOR, OTHER]
     assert entry.options["max_age"] == 2 and entry.options["check_mode"] == "changed"
+    assert entry.options["report_jumps"] is True and entry.options["max_jump"] == 5.5
     assert entry.title.endswith("Heizung")
 
 

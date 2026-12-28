@@ -46,7 +46,7 @@ Jede Funktion ist ein eigener Abschnitt weiter unten (Link in der ersten Spalte)
 | --- | --- |
 | [Home Assistant Updater](#home-assistant-updater) | Meldet oder installiert Updates (Home Assistant, Add-ons, ESPHome und ESPHome-Geräte) nach Wochentag und Uhrzeit oder sobald ein Update verfügbar wird |
 | [Integrationsmonitor](#integrationsmonitor) | Überwacht alle Integrationen auf Fehler oder lauter nicht verfügbare Entitäten, meldet Störungen und lädt ausgewählte Integrationen neu oder deaktiviert/aktiviert sie |
-| [Sensormonitor](#sensormonitor) | Meldet, wenn ein Sensor (z. B. ein Wasserzähler) zu lange keine Werte mehr gesendet hat |
+| [Sensormonitor](#sensormonitor) | Meldet, wenn ein Sensor (z. B. ein Wasserzähler) zu lange keine Werte mehr gesendet hat, auf Wunsch auch Zählersprünge |
 
 Dazu kommen die [Reparaturhinweise](#reparaturhinweise), die fehlende Entitäten und Geräte in den Einstellungen melden.
 
@@ -625,6 +625,24 @@ diesem Anteil auf die Einheiten verteilt. Ein konfigurierter Allgemeinstrom wird
 weiter gesammelt; ist ein Zähler nicht verfügbar, wächst der Zeitraum weiter; fällt ein Zähler zurück (Zählertausch), wird der
 Zeitraum übersprungen. Die Monate der letzten drei Jahre werden gespeichert.
 
+**Zählersprünge bei Wasser und Gas:** Steigt der Stand auf einmal um mehr als **20 m³** (liegt der letzte neue Stand länger
+zurück: 10 m³ je Stunde, falls das mehr ist), gilt das nicht als Verbrauch, zum Beispiel nach einem korrigierten Zählerstand.
+Der neue Stand wird übernommen und ab dort weitergezählt; ein Reparaturhinweis nennt die nicht gezählte Menge.
+
+### Aktion `ha_housekeeper.correct_consumption`
+
+Setzt den Gas- oder Wasserverbrauch eines Monats auf den richtigen Wert. Jahr, Kosten und Verrechnung passen sich an, der
+gespeicherte Zählerstand bleibt unverändert. Ohne `month` gilt der laufende Monat, `entry_id` ist nur bei mehreren
+Energiemonitoren nötig.
+
+```yaml
+action: ha_housekeeper.correct_consumption
+data:
+  kind: gas          # oder water
+  value: 243.35      # Verbrauch des ganzen Monats in m³
+  month: "2026-12"
+```
+
 **Verrechnung:** Einheit B schuldet A = Netzstrom von B + Grundpreis-Anteil von B + Wasser- und Gasanteil von B − PV-kWh von A × Preis je PV-kWh
 (negativ: A schuldet B). Die Eigenverbrauchsvergütung bleibt beim Anlagenbetreiber und fließt nur über den Preis je PV-kWh
 ein (16,26 ct = Einspeisevergütung 24,43 ct abzüglich der durchschnittlichen Eigenverbrauchsvergütung 8,17 ct).
@@ -733,10 +751,14 @@ Alles steht auf **einer Seite** (Anlegen und Zahnrad, der Name ist ein Feld):
 - **Was als Lebenszeichen zählt:** *Hat gemeldet* (Standard; zählt auch eine Meldung mit **unverändertem** Wert, richtig für
   Zähler, die bei Nullverbrauch lange denselben Stand haben) oder *Wert hat sich geändert* (für Sensoren, die sich ständig ändern
   sollten, z. B. eine Temperatur).
+- **Zählersprünge melden** (Standard aus) mit **Größter erlaubter Sprung** (Standard 20, in der Einheit des Sensors): nur für Zähler,
+  die immer weiter hochzählen. Gemeldet wird, wenn der Wert **fällt** oder auf einmal um **mehr als den erlaubten Sprung steigt**.
 - **Benachrichtigungen:** App-Push, Sprachausgabe, persistente Meldung (mindestens ein Weg).
 
 ### Verhalten
 
+- Ein Zählersprung wird sofort und **einmal** gemeldet. Der letzte Stand bleibt gespeichert, deshalb fällt auch ein Sprung während
+  eines Neustarts auf (geprüft, sobald Home Assistant gestartet ist). Auch ein selbst korrigierter Stand wird gemeldet.
 - Geprüft wird alle zehn Minuten und sofort, wenn ein stummer Sensor wieder etwas meldet.
 - Eine **Sammelmeldung** nennt je Sensor, seit wann er schweigt und wann er zuletzt gemeldet hat. Sie wird gesendet, wenn
   sich die Liste der stummen Sensoren ändert (nicht bei jedem Prüfen), und verschwindet, sobald alle wieder melden. Die

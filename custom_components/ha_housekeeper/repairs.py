@@ -1,4 +1,4 @@
-"""Reparaturformulare: „Störungen prüfen“ des Integrationsmonitors."""
+"""Reparaturformulare: „Störungen prüfen“ (Integrationsmonitor) und Zählersprung (Energiemonitor)."""
 
 from __future__ import annotations
 
@@ -6,12 +6,13 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.components.repairs import RepairsFlow
+from homeassistant.components.repairs import ConfirmRepairFlow, RepairsFlow
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 
 from .const import DOMAIN
+from .energy_monitor import METER_JUMP
 from .integration_monitor import IntegrationMonitorController
 
 CHOICE_REPORT = "report"
@@ -88,6 +89,8 @@ async def async_create_fix_flow(
     hass: HomeAssistant, issue_id: str, data: dict[str, str | int | float | None] | None
 ) -> RepairsFlow:
     """Formular zu einem behebbaren Hinweis dieser Integration."""
+    if (data or {}).get("kind") == METER_JUMP:      # nur zur Kenntnis: Bestätigen entfernt den Hinweis
+        return ConfirmRepairFlow()
     controller = hass.data.get(DOMAIN, {}).get((data or {}).get("entry_id"))
     return MonitorReviewFlow(
         controller if isinstance(controller, IntegrationMonitorController) else None

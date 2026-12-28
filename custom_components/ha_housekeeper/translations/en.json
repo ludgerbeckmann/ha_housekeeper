@@ -124,6 +124,12 @@
         "hours": "Hours",
         "days": "Days"
       }
+    },
+    "utility_kind": {
+      "options": {
+        "gas": "Gas",
+        "water": "Water"
+      }
     }
   },
   "entity": {
@@ -412,6 +418,28 @@
           "description": "Optional. Without it the setting of the remote applies."
         }
       }
+    },
+    "correct_consumption": {
+      "name": "Correct consumption",
+      "description": "Sets the gas or water consumption of a month in the energy monitor to the correct value, for example after a meter jump. Year, costs and settlement follow, the meter reading stays unchanged.",
+      "fields": {
+        "kind": {
+          "name": "Meter",
+          "description": "Gas or water."
+        },
+        "value": {
+          "name": "Correct consumption",
+          "description": "Consumption of the whole month in m³ (not the meter reading)."
+        },
+        "month": {
+          "name": "Month",
+          "description": "Optional, as YYYY-MM (e.g. 2026-12). Defaults to the current month."
+        },
+        "entry_id": {
+          "name": "Energy monitor (ID)",
+          "description": "Optional. Only needed if there are several energy monitors."
+        }
+      }
     }
   },
   "issues": {
@@ -484,6 +512,17 @@
         },
         "abort": {
           "nothing_to_review": "There is nothing left to review."
+        }
+      }
+    },
+    "meter_jump": {
+      "title": "Meter jump not counted: {meter}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Meter jump not counted: {meter}",
+            "description": "The {meter} meter in the energy monitor “{entry}” rose from {old} to {new} m³ at once. These {volume} m³ were not counted as consumption; counting continues normally from the new reading.\n\nIf part of it was real consumption, enter the correct monthly value with the action “Correct consumption” (ha_housekeeper.correct_consumption). OK removes this notice."
+          }
         }
       }
     }
@@ -2631,7 +2670,7 @@
       "step": {
         "new_freshness_guard": {
           "title": "Sensor monitor",
-          "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry.",
+          "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry. It can also report meter jumps.",
           "sections": {
             "general": {
               "name": "Monitoring",
@@ -2641,12 +2680,16 @@
                 "freshness_sensors": "Sensors",
                 "max_age": "Maximum age",
                 "max_age_unit": "Unit",
-                "check_mode": "What counts as a sign of life"
+                "check_mode": "What counts as a sign of life",
+                "report_jumps": "Report meter jumps",
+                "max_jump": "Largest allowed jump"
               },
               "data_description": {
                 "freshness_sensors": "Sensors that should keep sending values. An unavailable or unknown sensor counts as silent once it has been so for longer than the maximum age.",
                 "max_age": "How long a sensor may stay silent before it is reported.",
-                "check_mode": "“Has reported” also counts a report with an unchanged value (right for meters). “Value has changed” only counts a real change (for sensors that should keep changing, such as a temperature)."
+                "check_mode": "“Has reported” also counts a report with an unchanged value (right for meters). “Value has changed” only counts a real change (for sensors that should keep changing, such as a temperature).",
+                "report_jumps": "Only for meters that keep counting up: reports when the value drops or rises by more than the allowed jump at once. Leave it off for sensors such as a temperature.",
+                "max_jump": "In the unit of the sensor (e.g. m³ or kWh). Applies to all sensors of this entry and only if meter jumps are reported."
               }
             },
             "notifications": {
@@ -2668,7 +2711,7 @@
         },
         "fg_settings": {
           "title": "Sensor monitor",
-          "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry.",
+          "description": "Reports when a sensor has not sent any values for too long, for example a water meter that has gone silent. Add another rule (different maximum age) as a separate entry. It can also report meter jumps.",
           "sections": {
             "general": {
               "name": "Monitoring",
@@ -2678,12 +2721,16 @@
                 "freshness_sensors": "Sensors",
                 "max_age": "Maximum age",
                 "max_age_unit": "Unit",
-                "check_mode": "What counts as a sign of life"
+                "check_mode": "What counts as a sign of life",
+                "report_jumps": "Report meter jumps",
+                "max_jump": "Largest allowed jump"
               },
               "data_description": {
                 "freshness_sensors": "Sensors that should keep sending values. An unavailable or unknown sensor counts as silent once it has been so for longer than the maximum age.",
                 "max_age": "How long a sensor may stay silent before it is reported.",
-                "check_mode": "“Has reported” also counts a report with an unchanged value (right for meters). “Value has changed” only counts a real change (for sensors that should keep changing, such as a temperature)."
+                "check_mode": "“Has reported” also counts a report with an unchanged value (right for meters). “Value has changed” only counts a real change (for sensors that should keep changing, such as a temperature).",
+                "report_jumps": "Only for meters that keep counting up: reports when the value drops or rises by more than the allowed jump at once. Leave it off for sensors such as a temperature.",
+                "max_jump": "In the unit of the sensor (e.g. m³ or kWh). Applies to all sensors of this entry and only if meter jumps are reported."
               }
             },
             "notifications": {

@@ -11,6 +11,8 @@ from homeassistant.helpers import selector
 
 from ..const import (
     CONF_FG_AGE,
+    CONF_FG_JUMPS,
+    CONF_FG_MAX_JUMP,
     CONF_FG_MODE,
     CONF_FG_SENSORS,
     CONF_FG_UNIT,
@@ -19,6 +21,7 @@ from ..const import (
     CONF_TTS_ENTITY,
     CONF_TTS_PLAYER,
     DEFAULT_FG_AGE,
+    DEFAULT_FG_MAX_JUMP,
     FG_MODE_REPORTED,
     FG_MODES,
     FG_UNIT_DAYS,
@@ -60,6 +63,12 @@ def _fg_schema(hass, defaults: dict[str, Any]) -> vol.Schema:
         vol.Required(
             CONF_FG_MODE, default=defaults.get(CONF_FG_MODE, FG_MODE_REPORTED)
         ): _select(FG_MODES, "freshness_mode", mode=selector.SelectSelectorMode.LIST),
+        vol.Required(
+            CONF_FG_JUMPS, default=defaults.get(CONF_FG_JUMPS, False)
+        ): selector.BooleanSelector(),
+        vol.Required(
+            CONF_FG_MAX_JUMP, default=defaults.get(CONF_FG_MAX_JUMP, DEFAULT_FG_MAX_JUMP)
+        ): _number(0.001, 1000000, step="any"),
     }
     return _sections_schema(
         general,

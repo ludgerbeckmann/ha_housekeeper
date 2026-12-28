@@ -124,6 +124,12 @@
         "hours": "Stunden",
         "days": "Tage"
       }
+    },
+    "utility_kind": {
+      "options": {
+        "gas": "Gas",
+        "water": "Wasser"
+      }
     }
   },
   "entity": {
@@ -412,6 +418,28 @@
           "description": "Optional. Ohne Angabe gilt die Einstellung der Fernbedienung."
         }
       }
+    },
+    "correct_consumption": {
+      "name": "Verbrauch korrigieren",
+      "description": "Setzt den Gas- oder Wasserverbrauch eines Monats im Energiemonitor auf den richtigen Wert, zum Beispiel nach einem Zählersprung. Jahr, Kosten und Verrechnung passen sich an, der Zählerstand bleibt unverändert.",
+      "fields": {
+        "kind": {
+          "name": "Zähler",
+          "description": "Gas oder Wasser."
+        },
+        "value": {
+          "name": "Richtiger Verbrauch",
+          "description": "Verbrauch des ganzen Monats in m³ (nicht der Zählerstand)."
+        },
+        "month": {
+          "name": "Monat",
+          "description": "Optional, als JJJJ-MM (z. B. 2026-12). Ohne Angabe gilt der laufende Monat."
+        },
+        "entry_id": {
+          "name": "Energiemonitor (ID)",
+          "description": "Optional. Nur nötig, wenn es mehrere Energiemonitore gibt."
+        }
+      }
     }
   },
   "issues": {
@@ -484,6 +512,17 @@
         },
         "abort": {
           "nothing_to_review": "Es gibt nichts mehr zu prüfen."
+        }
+      }
+    },
+    "meter_jump": {
+      "title": "Zählersprung nicht mitgezählt: {meter}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Zählersprung nicht mitgezählt: {meter}",
+            "description": "Der Zähler für {meter} ist im Energiemonitor „{entry}“ auf einmal von {old} auf {new} m³ gestiegen. Diese {volume} m³ wurden nicht als Verbrauch gezählt; ab dem neuen Stand wird normal weitergezählt.\n\nWar ein Teil davon echter Verbrauch, trage den richtigen Monatswert mit der Aktion „Verbrauch korrigieren“ (ha_housekeeper.correct_consumption) nach. Mit OK entfernst du den Hinweis."
+          }
         }
       }
     }
@@ -2631,7 +2670,7 @@
       "step": {
         "new_freshness_guard": {
           "title": "Sensormonitor",
-          "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an.",
+          "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an. Auf Wunsch meldet er auch Zählersprünge.",
           "sections": {
             "general": {
               "name": "Überwachung",
@@ -2641,12 +2680,16 @@
                 "freshness_sensors": "Sensoren",
                 "max_age": "Höchstalter",
                 "max_age_unit": "Einheit",
-                "check_mode": "Was als Lebenszeichen zählt"
+                "check_mode": "Was als Lebenszeichen zählt",
+                "report_jumps": "Zählersprünge melden",
+                "max_jump": "Größter erlaubter Sprung"
               },
               "data_description": {
                 "freshness_sensors": "Sensoren, die weiter Werte senden sollen. Ein nicht verfügbarer oder unbekannter Sensor gilt als stumm, sobald er länger als das Höchstalter so ist.",
                 "max_age": "Wie lange ein Sensor schweigen darf, bevor er gemeldet wird.",
-                "check_mode": "„Hat gemeldet“ zählt auch eine Meldung mit unverändertem Wert (richtig für Zähler). „Wert hat sich geändert“ zählt nur eine echte Änderung (für Sensoren, die sich ständig ändern sollten, z. B. eine Temperatur)."
+                "check_mode": "„Hat gemeldet“ zählt auch eine Meldung mit unverändertem Wert (richtig für Zähler). „Wert hat sich geändert“ zählt nur eine echte Änderung (für Sensoren, die sich ständig ändern sollten, z. B. eine Temperatur).",
+                "report_jumps": "Nur für Zähler, die immer weiter hochzählen: meldet, wenn der Wert fällt oder auf einmal um mehr als den erlaubten Sprung steigt. Für Sensoren wie eine Temperatur ausgeschaltet lassen.",
+                "max_jump": "In der Einheit des Sensors (z. B. m³ oder kWh). Gilt für alle Sensoren dieses Eintrags und nur, wenn Zählersprünge gemeldet werden."
               }
             },
             "notifications": {
@@ -2668,7 +2711,7 @@
         },
         "fg_settings": {
           "title": "Sensormonitor",
-          "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an.",
+          "description": "Meldet, wenn ein Sensor zu lange keine Werte mehr gesendet hat, zum Beispiel ein verstummter Wasserzähler. Eine weitere Regel (anderes Höchstalter) legst du als weiteren Eintrag an. Auf Wunsch meldet er auch Zählersprünge.",
           "sections": {
             "general": {
               "name": "Überwachung",
@@ -2678,12 +2721,16 @@
                 "freshness_sensors": "Sensoren",
                 "max_age": "Höchstalter",
                 "max_age_unit": "Einheit",
-                "check_mode": "Was als Lebenszeichen zählt"
+                "check_mode": "Was als Lebenszeichen zählt",
+                "report_jumps": "Zählersprünge melden",
+                "max_jump": "Größter erlaubter Sprung"
               },
               "data_description": {
                 "freshness_sensors": "Sensoren, die weiter Werte senden sollen. Ein nicht verfügbarer oder unbekannter Sensor gilt als stumm, sobald er länger als das Höchstalter so ist.",
                 "max_age": "Wie lange ein Sensor schweigen darf, bevor er gemeldet wird.",
-                "check_mode": "„Hat gemeldet“ zählt auch eine Meldung mit unverändertem Wert (richtig für Zähler). „Wert hat sich geändert“ zählt nur eine echte Änderung (für Sensoren, die sich ständig ändern sollten, z. B. eine Temperatur)."
+                "check_mode": "„Hat gemeldet“ zählt auch eine Meldung mit unverändertem Wert (richtig für Zähler). „Wert hat sich geändert“ zählt nur eine echte Änderung (für Sensoren, die sich ständig ändern sollten, z. B. eine Temperatur).",
+                "report_jumps": "Nur für Zähler, die immer weiter hochzählen: meldet, wenn der Wert fällt oder auf einmal um mehr als den erlaubten Sprung steigt. Für Sensoren wie eine Temperatur ausgeschaltet lassen.",
+                "max_jump": "In der Einheit des Sensors (z. B. m³ oder kWh). Gilt für alle Sensoren dieses Eintrags und nur, wenn Zählersprünge gemeldet werden."
               }
             },
             "notifications": {
