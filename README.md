@@ -272,6 +272,20 @@ Der Zähler zählt jeden Wechsel, den Home Assistant sieht, auch das Drehen von 
 Assistant kann es aber nicht unterscheiden). Er beginnt mit dem Update bei 0 und rechnet nichts nach. Für eine eigene
 Warnung bei vielen Vorgängen reicht eine Automatisierung auf diesen Sensor.
 
+#### Auslöser bei Nuki-Schlössern (MQTT)
+
+Trägst du im Abschnitt *Tür* das **Nuki-Ereignisthema** ein (`nuki/<ID>/lockActionEvent`, die ID steht in den Themen deines
+Schlosses), zählt der Sensor die Meldungen des Schlosses selbst und teilt sie auf: `turned` (von Hand gedreht), `button`
+(Knopf am Schloss), `keypad`, `app` (App oder Auto Unlock), `home_assistant`, `timer` (Zeitsteuerung/Auto Lock), `other` und
+`guard`; `motor` ist alles außer dem Drehen von Hand. Gezählt wird dann auch ein Abschließen, das das Schloss an einer schon
+verschlossenen Tür ausführt (z. B. im Nachtmodus). Im Protokoll steht zum Eintrag der Auslöser (`trigger`) und die rohe
+Nachricht (`event`), die letzten 50 Meldungen stehen in der Diagnose.
+
+Die Zurück-Taste des Keypads erkennt der Türwächter erst, nachdem einmal ein Code oder Fingerabdruck benutzt wurde (davor
+zählt sie als `app`). Die Zuordnung für Drehen, Knopf und Keypad ist an einem Smart Lock Pro nachgemessen; Home Assistant,
+Zeitsteuerung und Auto Lock stammen aus Beschreibungen der Nuki-MQTT-API und sind noch nicht geprüft. Ohne MQTT oder ohne
+Thema bleibt alles beim Zählen der Zustandswechsel.
+
 Der Zustand (Automatik an/aus, Pause, letzte Aktion, Protokoll) bleibt über Neustarts erhalten.
 
 ### Protokoll

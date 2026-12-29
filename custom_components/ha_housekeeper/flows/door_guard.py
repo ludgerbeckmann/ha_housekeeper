@@ -51,6 +51,7 @@ from ..const import (
     CONF_UNLOCK_WORKDAY,
     CONF_VERIFY_SECONDS,
     CONF_WORKDAY,
+    CONF_EVENT_TOPIC,
     DEFAULT_MANUAL_PAUSE_MINUTES,
     DEFAULT_OPEN_ALERT_MINUTES,
     DEFAULT_OPEN_ALERT_REPEAT,
@@ -93,6 +94,7 @@ _CONDITION_DOMAINS = [
 
 # Felder der Grundeinstellungen, die beim Leeren explizit auf None gesetzt werden müssen
 _CLEARABLE = (
+    CONF_EVENT_TOPIC,
     CONF_BATTERY_SENSOR,
     CONF_BATTERY_CHARGING,
     CONF_WORKDAY,
@@ -143,6 +145,8 @@ def _dg_schema(
     door[vol.Optional(CONF_WORKDAY, description=_suggest(CONF_WORKDAY, defaults))] = (
         selector.EntitySelector(selector.EntitySelectorConfig(domain="binary_sensor"))
     )
+
+    door[vol.Optional(CONF_EVENT_TOPIC, description=_suggest(CONF_EVENT_TOPIC, defaults))] = str
 
     checks: dict[Any, Any] = {
         vol.Required(
@@ -256,6 +260,9 @@ def _validate_dg(user_input: dict[str, Any]) -> dict[str, str]:
     errors = _validate_notify(user_input, require_method=False)
     if errors:
         return errors
+    topic = str(user_input.get(CONF_EVENT_TOPIC) or "").strip()
+    if topic and any(char in topic for char in "#+ "):
+        return {"base": "invalid_topic"}
     if float(user_input.get(CONF_OPEN_ALERT_MINUTES) or 0) > 0 and not user_input.get(CONF_CONTACT):
         return {"base": "alert_needs_contact"}
     if float(user_input.get(CONF_LOCK_RELOCK) or 0) > 0 and not user_input.get(CONF_LOCK_AWAY):

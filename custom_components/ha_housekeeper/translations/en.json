@@ -690,13 +690,15 @@
                 "lock": "Lock",
                 "contact": "Door contact (optional)",
                 "presence_entities": "People for presence (optional)",
-                "workday_sensor": "Workday sensor (optional)"
+                "workday_sensor": "Workday sensor (optional)",
+                "nuki_event_topic": "Nuki event topic (MQTT, optional)"
               },
               "data_description": {
                 "name": "Optional. Empty = “Door guard”. Enter only the name of the instance, e.g. “Office”; the function name is prepended automatically.",
                 "contact": "Reports the door open (on) or closed (off). Required for the warning and for the check before locking.",
                 "presence_entities": "People or device trackers that count as present, e.g. the parents. Do not add children. Needed for presence triggers and conditions.",
-                "workday_sensor": "Binary sensor that is on on work or school days (e.g. a workday sensor). Needed for a different time on days off."
+                "workday_sensor": "Binary sensor that is on on work or school days (e.g. a workday sensor). Needed for a different time on days off.",
+                "nuki_event_topic": "For Nuki locks over MQTT: nuki/ID/lockActionEvent. The operations counter and the log then show what triggered it (turned by hand, button, keypad and so on)."
               }
             },
             "unlock": {
@@ -805,13 +807,15 @@
                 "lock": "Lock",
                 "contact": "Door contact (optional)",
                 "presence_entities": "People for presence (optional)",
-                "workday_sensor": "Workday sensor (optional)"
+                "workday_sensor": "Workday sensor (optional)",
+                "nuki_event_topic": "Nuki event topic (MQTT, optional)"
               },
               "data_description": {
                 "name": "Optional. Empty = “Door guard”. Enter only the name of the instance, e.g. “Office”; the function name is prepended automatically.",
                 "contact": "Reports the door open (on) or closed (off). Required for the warning and for the check before locking.",
                 "presence_entities": "People or device trackers that count as present, e.g. the parents. Do not add children. Needed for presence triggers and conditions.",
-                "workday_sensor": "Binary sensor that is on on work or school days (e.g. a workday sensor). Needed for a different time on days off."
+                "workday_sensor": "Binary sensor that is on on work or school days (e.g. a workday sensor). Needed for a different time on days off.",
+                "nuki_event_topic": "For Nuki locks over MQTT: nuki/ID/lockActionEvent. The operations counter and the log then show what triggered it (turned by hand, button, keypad and so on)."
               }
             },
             "unlock": {
@@ -925,7 +929,8 @@
         "relock_needs_away": "Locking again needs “Lock when everyone is away”.",
         "no_workday_sensor": "The time on days off needs the workday sensor.",
         "battery_needs_sensor": "The charging sensor and the full message need a battery sensor.",
-        "battery_threshold_invalid": "“Full from” must be above the warning threshold."
+        "battery_threshold_invalid": "“Full from” must be above the warning threshold.",
+        "invalid_topic": "The topic must not contain spaces or the wildcards # and +."
       },
       "abort": {
         "pump_configured": "This pump is already configured for another pool.",

@@ -210,17 +210,24 @@ class DoorOperationsSensor(FunctionEntity, SensorEntity):
 
     @property
     def native_value(self) -> int:
-        return sum(self._controller.operations_on().values())
+        return self._controller.day_total(self._controller.operations_on())
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         controller = self._controller
+        today = controller.operations_on()
+        motor = (
+            {"motor": controller.day_total(today) - today.get("turned", 0)}
+            if controller.events_active
+            else {}
+        )
         return {
-            **controller.operations_on(),
-            "yesterday": sum(controller.operations_on(1).values()),
+            **today,
+            **motor,
+            "yesterday": controller.day_total(controller.operations_on(1)),
             "last_7_days": controller.operations_total(7),
             "days": {
-                day: sum(values.values())
+                day: controller.day_total(values)
                 for day, values in sorted(controller.operations.items(), reverse=True)
             },
         }
