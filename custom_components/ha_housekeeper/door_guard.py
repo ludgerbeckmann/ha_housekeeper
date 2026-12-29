@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_call_later,
@@ -40,6 +41,7 @@ from .const import (
     CONF_RETRY_MINUTES,
     CONF_LOCK_AWAY,
     CONF_LOCK_AWAY_MINUTES,
+    CONF_EVENT_TOPIC,
     CONF_LOCK_CLOSED,
     CONF_LOCK_RELOCK,
     CONF_LOCK_ONLY_IF,
@@ -90,6 +92,20 @@ from .const import (
     WEEKDAYS,
     signal_update,
 )
+from .nuki_events import (
+    ACTIONS_LOCK,
+    CATEGORIES,
+    CAT_APP,
+    CAT_BUTTON,
+    CAT_GUARD,
+    CAT_HA,
+    CAT_KEYPAD,
+    CAT_OTHER,
+    CAT_TIMER,
+    CAT_TURNED,
+    category,
+    parse_event,
+)
 from .notify import Notifier, async_safe_call, entry_opt
 
 _LOGGER = logging.getLogger(__name__)
@@ -108,6 +124,9 @@ SRC_DEVICE = "device"  # am Schloss bedient (Tastenfeld, App, Fob, Hand)
 SRC_USER = "user"  # über Home Assistant von einem Benutzer
 SRC_HA = "ha"  # über Home Assistant von einer Automatisierung/einem Skript
 _TRANSIENT = ("locking", "unlocking")
+EVENTS_MAX = 50  # letzte Meldungen des Schlosses (Diagnose)
+EVENT_MATCH_SECONDS = 15  # so nah müssen Meldung und Zustandswechsel zusammenliegen
+COMMAND_MATCH_SECONDS = 60  # so lange gehört eine Meldung zu einem eigenen Befehl
 _IGNORED_STATES = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 
 MESSAGES: dict[str, dict[str, str]] = {
@@ -125,6 +144,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         RULE_LOCK: "Abschließen",
         RULE_UNLOCK: "Aufschließen",
         "log_rule": "Regel",
+        CAT_TURNED: "von Hand gedreht",
+        CAT_BUTTON: "Knopf am Schloss",
+        CAT_KEYPAD: "Keypad",
+        CAT_APP: "App oder Auto Unlock",
+        CAT_HA: "Home Assistant",
+        CAT_TIMER: "Zeitsteuerung/Auto Lock",
+        CAT_OTHER: "sonstiger Auslöser",
         SRC_DEVICE: "am Schloss bedient",
         SRC_USER: "über Home Assistant (Benutzer)",
         SRC_HA: "über Home Assistant (Automatisierung)",
@@ -149,6 +175,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         RULE_LOCK: "Lock",
         RULE_UNLOCK: "Unlock",
         "log_rule": "Rule",
+        CAT_TURNED: "turned by hand",
+        CAT_BUTTON: "button on the lock",
+        CAT_KEYPAD: "keypad",
+        CAT_APP: "app or auto unlock",
+        CAT_HA: "Home Assistant",
+        CAT_TIMER: "time control/auto lock",
+        CAT_OTHER: "other trigger",
         SRC_DEVICE: "operated at the lock",
         SRC_USER: "via Home Assistant (user)",
         SRC_HA: "via Home Assistant (automation)",
@@ -358,6 +391,12 @@ class DoorGuardController:
         # Schaltvorgänge je lokalem Tag: {"2026-12-27": {"guard": 1, "external": 5}}
         self.operations: dict[str, dict[str, int]] = {}
         self._stable_lock: str | None = None  # letzter eindeutiger Zustand (auf/zu)
+        # Meldungen des Schlosses (Nuki über MQTT)
+        self.events_active = False
+        self.events: list[dict[str, Any]] = []
+        self.keypad_ids: list[int] = []
+        self._pending_event: tuple[str, str, str, float] | None = None
+        self._command: tuple[str, float] | None = None  # letzter eigener Befehl
         self.open_too_long = False
         self.battery_low = False
         self._full_sent: bool | None = None     # None = noch nicht ausgewertet
@@ -445,6 +484,8 @@ class DoorGuardController:
                 "last_action": self.last_action,
                 "log": self.log,
                 "operations": self.operations,
+                "events": self.events,
+                "keypad_ids": self.keypad_ids,
                 "battery_low": self.battery_low,
                 "full_sent": self._full_sent,
             }
@@ -495,6 +536,11 @@ class DoorGuardController:
         }
         if user_id:
             entry["user_id"] = user_id
+        if source != SRC_RULE and self._pending_event:
+            pending_action, trigger, raw, at = self._pending_event
+            if pending_action == action and time.monotonic() - at < EVENT_MATCH_SECONDS:
+                entry.update(trigger=trigger, event=raw)
+                self._pending_event = None
         self.log = [*self.log, entry][-LOG_MAX:]
 
     async def _async_logbook(
@@ -505,6 +551,9 @@ class DoorGuardController:
             return
         lang = _lang(self.hass)
         source_text = lang["log_rule"] if source == SRC_RULE else lang[source]
+        last = self.log[-1] if self.log else {}
+        if source != SRC_RULE and last.get("trigger") in lang:
+            source_text = lang[last["trigger"]]
         message = f"{lang.get(action, action)}: {source_text}"
         if reason and reason != "manual":
             message += f" ({reason})"
@@ -531,6 +580,10 @@ class DoorGuardController:
         self.last_action = stored.get("last_action")
         self.log = list(stored.get("log") or [])
         self.operations = dict(stored.get("operations") or {})
+        self.events = list(stored.get("events") or [])
+        self.keypad_ids = list(stored.get("keypad_ids") or [])
+        if topic := str(self._opt(CONF_EVENT_TOPIC) or "").strip():
+            await self._async_subscribe(topic)
         lock = self.hass.states.get(self._opt(CONF_LOCK))
         if lock is not None and lock.state in (LOCKED, UNLOCKED):
             self._stable_lock = lock.state
@@ -711,6 +764,7 @@ class DoorGuardController:
 
         self._own_target = target
         self._own_until = time.monotonic() + OWN_ACTION_WINDOW
+        self._command = (action, time.monotonic())
         try:
             await self.hass.services.async_call(
                 "lock", service, {"entity_id": self._opt(CONF_LOCK)}, blocking=True
@@ -788,7 +842,7 @@ class DoorGuardController:
         # Zählen nach dem letzten eindeutigen Zustand: auch nach „open“ oder einem Ausfall nur echte Wechsel
         counted = self._stable_lock is not None and new.state != self._stable_lock
         self._stable_lock = new.state
-        if counted:
+        if counted and not self.events_active:  # mit Meldungen zählt `_on_lock_event`
             self._count_operation(OPS_GUARD if own else OPS_EXTERNAL)
         if old.state in _IGNORED_STATES:
             if counted:
@@ -858,11 +912,13 @@ class DoorGuardController:
 
     # --- Zähler der Schaltvorgänge -------------------------------------------
 
-    def _count_operation(self, source: str) -> None:
+    def _count_operation(self, source: str, trigger: str | None = None) -> None:
         """Abgeschlossenen Wechsel (auf oder zu) zählen (gespeichert wird vom Aufrufer)."""
         today = dt_util.now().date()
         day = {OPS_GUARD: 0, OPS_EXTERNAL: 0, **self.operations.get(today.isoformat(), {})}
         day[source] += 1
+        if trigger and trigger != source:
+            day[trigger] = day.get(trigger, 0) + 1
         oldest = (today - timedelta(days=OPS_KEEP_DAYS - 1)).isoformat()
         self.operations = {
             key: value
@@ -872,11 +928,75 @@ class DoorGuardController:
 
     def operations_on(self, days_ago: int = 0) -> dict[str, int]:
         key = (dt_util.now().date() - timedelta(days=days_ago)).isoformat()
-        return {OPS_GUARD: 0, OPS_EXTERNAL: 0, **self.operations.get(key, {})}
+        zeros = dict.fromkeys(CATEGORIES, 0) if self.events_active else {}
+        return {OPS_GUARD: 0, OPS_EXTERNAL: 0, **zeros, **self.operations.get(key, {})}
+
+    @staticmethod
+    def day_total(values: dict[str, int]) -> int:
+        """Vorgänge eines Tages (die Auslöser-Kategorien sind eine Aufteilung davon)."""
+        return values.get(OPS_GUARD, 0) + values.get(OPS_EXTERNAL, 0)
 
     def operations_total(self, days: int) -> int:
         """Summe der letzten `days` Tage einschließlich heute."""
-        return sum(sum(self.operations_on(i).values()) for i in range(days))
+        return sum(self.day_total(self.operations_on(i)) for i in range(days))
+
+    # --- Meldungen des Schlosses (Nuki über MQTT) ------------------------------
+
+    async def _async_subscribe(self, topic: str) -> None:
+        try:
+            from homeassistant.components import mqtt
+
+            if not await mqtt.async_wait_for_mqtt_client(self.hass):
+                _LOGGER.warning("%s: MQTT ist nicht eingerichtet, Thema %s entfällt", self._name, topic)
+                return
+            unsub = await mqtt.async_subscribe(self.hass, topic, self._on_lock_event)
+        except (ImportError, HomeAssistantError):
+            _LOGGER.warning("%s: Thema %s konnte nicht abonniert werden", self._name, topic, exc_info=True)
+            return
+        self._unsubs.append(unsub)
+        self.events_active = True
+
+    async def _on_lock_event(self, message: Any) -> None:
+        """Meldung des Schlosses zählen und dem Protokolleintrag den Auslöser mitgeben."""
+        event = None if message.retain else parse_event(message.payload)
+        if event is None or not event.counted:
+            return
+        if event.code_id and event.auth_id not in self.keypad_ids:
+            self.keypad_ids = [*self.keypad_ids, event.auth_id]
+        action = RULE_LOCK if event.action in ACTIONS_LOCK else RULE_UNLOCK
+        trigger = category(event, self.keypad_ids)
+        now = time.monotonic()
+        own = (
+            self._command is not None
+            and self._command[0] == action
+            and now - self._command[1] < COMMAND_MATCH_SECONDS
+            and trigger not in (CAT_TURNED, CAT_BUTTON, CAT_KEYPAD)
+        )
+        if own:
+            trigger = CAT_GUARD
+            self._command = None
+        self._count_operation(OPS_GUARD if own else OPS_EXTERNAL, trigger)
+        self.events = [
+            *self.events,
+            {"time": dt_util.utcnow().isoformat(), "trigger": trigger, "event": str(message.payload)},
+        ][-EVENTS_MAX:]
+        if not own:
+            self._attach_event(action, trigger, str(message.payload), now)
+        await self._async_save()
+
+    def _attach_event(self, action: str, trigger: str, raw: str, now: float) -> None:
+        """Auslöser an den Eintrag des Zustandswechsels hängen (der kann vorher oder nachher kommen)."""
+        for index in range(len(self.log) - 1, -1, -1):
+            entry = self.log[index]
+            at = dt_util.parse_datetime(entry["time"])
+            if at is None or (dt_util.utcnow() - at).total_seconds() > EVENT_MATCH_SECONDS:
+                break
+            if entry["source"] != SRC_RULE and entry["action"] == action and "trigger" not in entry:
+                self.log = [
+                    *self.log[:index], {**entry, "trigger": trigger, "event": raw}, *self.log[index + 1:]
+                ]
+                return
+        self._pending_event = (action, trigger, raw, now)
 
     def _schedule_pause_end(self) -> None:
         self._cancel_timer("pause_end")

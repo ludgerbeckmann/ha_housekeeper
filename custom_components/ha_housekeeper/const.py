@@ -253,6 +253,7 @@ TRIGGER_KEYS: dict[str, list[str]] = {
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
 # Grundeinstellungen zum Auf- und Abschließen (feste Felder statt einzelner Regeln)
+CONF_EVENT_TOPIC = "nuki_event_topic"             # MQTT-Thema `nuki/<id>/lockActionEvent`
 CONF_WORKDAY = "workday_sensor"                  # Binärsensor: an = Arbeits- bzw. Schultag
 CONF_UNLOCK_WORKDAY = "unlock_time_workday"      # Uhrzeit zum Aufschließen an Arbeitstagen
 CONF_UNLOCK_FREE = "unlock_time_free"            # Uhrzeit zum Aufschließen an freien Tagen

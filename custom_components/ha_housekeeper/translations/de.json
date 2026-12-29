@@ -690,13 +690,15 @@
                 "lock": "Schloss",
                 "contact": "Türkontakt (optional)",
                 "presence_entities": "Personen für die Anwesenheit (optional)",
-                "workday_sensor": "Arbeitstag-Sensor (optional)"
+                "workday_sensor": "Arbeitstag-Sensor (optional)",
+                "nuki_event_topic": "Nuki-Ereignisthema (MQTT, optional)"
               },
               "data_description": {
                 "name": "Optional. Leer = „Türwächter“. Gib nur den Namen der Instanz ein, z. B. „Büro“; der Funktionsname wird automatisch vorangestellt.",
                 "contact": "Meldet die Tür offen (on) oder geschlossen (off). Nötig für Warnung und Prüfung beim Abschließen.",
                 "presence_entities": "Personen oder Gerätetracker, die als anwesend zählen, z. B. die Eltern. Kinder nicht eintragen. Nötig für Anwesenheitsauslöser und -bedingungen.",
-                "workday_sensor": "Binärsensor, der an Arbeits- oder Schultagen an ist (z. B. „Werktag Ferien“). Nötig für unterschiedliche Uhrzeiten an freien Tagen."
+                "workday_sensor": "Binärsensor, der an Arbeits- oder Schultagen an ist (z. B. „Werktag Ferien“). Nötig für unterschiedliche Uhrzeiten an freien Tagen.",
+                "nuki_event_topic": "Für Nuki-Schlösser über MQTT: nuki/ID/lockActionEvent. Zähler und Protokoll zeigen dann den Auslöser (von Hand gedreht, Knopf, Keypad usw.)."
               }
             },
             "unlock": {
@@ -805,13 +807,15 @@
                 "lock": "Schloss",
                 "contact": "Türkontakt (optional)",
                 "presence_entities": "Personen für die Anwesenheit (optional)",
-                "workday_sensor": "Arbeitstag-Sensor (optional)"
+                "workday_sensor": "Arbeitstag-Sensor (optional)",
+                "nuki_event_topic": "Nuki-Ereignisthema (MQTT, optional)"
               },
               "data_description": {
                 "name": "Optional. Leer = „Türwächter“. Gib nur den Namen der Instanz ein, z. B. „Büro“; der Funktionsname wird automatisch vorangestellt.",
                 "contact": "Meldet die Tür offen (on) oder geschlossen (off). Nötig für Warnung und Prüfung beim Abschließen.",
                 "presence_entities": "Personen oder Gerätetracker, die als anwesend zählen, z. B. die Eltern. Kinder nicht eintragen. Nötig für Anwesenheitsauslöser und -bedingungen.",
-                "workday_sensor": "Binärsensor, der an Arbeits- oder Schultagen an ist (z. B. „Werktag Ferien“). Nötig für unterschiedliche Uhrzeiten an freien Tagen."
+                "workday_sensor": "Binärsensor, der an Arbeits- oder Schultagen an ist (z. B. „Werktag Ferien“). Nötig für unterschiedliche Uhrzeiten an freien Tagen.",
+                "nuki_event_topic": "Für Nuki-Schlösser über MQTT: nuki/ID/lockActionEvent. Zähler und Protokoll zeigen dann den Auslöser (von Hand gedreht, Knopf, Keypad usw.)."
               }
             },
             "unlock": {
@@ -925,7 +929,8 @@
         "relock_needs_away": "Das erneute Abschließen braucht „Abschließen, wenn alle weg sind“.",
         "no_workday_sensor": "Für die Uhrzeit an freien Tagen wird der Arbeitstag-Sensor benötigt.",
         "battery_needs_sensor": "Ladesensor und Voll-Meldung brauchen einen Batteriesensor.",
-        "battery_threshold_invalid": "„Voll ab“ muss über der Warnschwelle liegen."
+        "battery_threshold_invalid": "„Voll ab“ muss über der Warnschwelle liegen.",
+        "invalid_topic": "Das Thema darf keine Leerzeichen und nicht die Platzhalter # und + enthalten."
       },
       "abort": {
         "pump_configured": "Diese Pumpe ist bereits für einen anderen Pool eingerichtet.",
